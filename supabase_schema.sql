@@ -1,0 +1,14 @@
+-- Run this once in your Supabase Dashboard -> SQL Editor
+-- Creates the tables used by server.js for permanent free storage
+
+create table if not exists public.ooh_sites (
+  uid text primary key,
+  data jsonb not null,
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists public.ooh_config (
+  key text primary key,
+  data jsonb not null,
+  updated_at timestamptz not null default now()
+);

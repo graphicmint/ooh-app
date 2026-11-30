@@ -3,12 +3,23 @@ import cors from 'cors';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { createClient } from '@supabase/supabase-js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const app = express();
 const PORT = process.env.PORT || 3000;
+
+// Optional Supabase persistence (Postgres + Storage)
+const SUPABASE_URL = process.env.SUPABASE_URL?.trim();
+const SUPABASE_KEY = (process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_KEY)?.trim();
+const SUPABASE_STORAGE_BUCKET = process.env.SUPABASE_STORAGE_BUCKET?.trim() || 'uploads';
+const useSupabase = Boolean(SUPABASE_URL && SUPABASE_KEY);
+const supabase = useSupabase
+  ? createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: false } })
+  : null;
+let storageBucketReady = false;
 
 app.use(cors());
 app.use(express.json({ limit: '50mb' }));
@@ -65,36 +76,71 @@ const DEFAULT_VENDORS = [
   { id: 'v-7', name: 'TDI International India', contact_person: 'Airports & Metro Lead', phone: '+91 11 4165 5555', email: 'corp@tdiindia.com' },
 ];
 
-function readCategories() {
-  if (!fs.existsSync(CATEGORIES_FILE)) {
-    fs.writeFileSync(CATEGORIES_FILE, JSON.stringify(DEFAULT_CLIENT_CATEGORIES, null, 2), 'utf8');
-    return DEFAULT_CLIENT_CATEGORIES;
+async function readConfigKey(key, localFile, fallbackValue) {
+  if (useSupabase) {
+    const { data, error } = await supabase
+      .from('ooh_config')
+      .select('data')
+      .eq('key', key)
+      .maybeSingle();
+    if (error) {
+      console.error(`Supabase readConfigKey(${key}) error:`, error.message);
+      return fallbackValue;
+    }
+    if (data && data.data !== undefined) {
+      return data.data;
+    }
+    // Seed from local file if present, otherwise fallbackValue
+    let seed = fallbackValue;
+    if (fs.existsSync(localFile)) {
+      try {
+        seed = JSON.parse(fs.readFileSync(localFile, 'utf8'));
+      } catch {
+        seed = fallbackValue;
+      }
+    }
+    await writeConfigKey(key, localFile, seed);
+    return seed;
+  }
+
+  if (!fs.existsSync(localFile)) {
+    fs.writeFileSync(localFile, JSON.stringify(fallbackValue, null, 2), 'utf8');
+    return fallbackValue;
   }
   try {
-    return JSON.parse(fs.readFileSync(CATEGORIES_FILE, 'utf8'));
+    return JSON.parse(fs.readFileSync(localFile, 'utf8'));
   } catch {
-    return DEFAULT_CLIENT_CATEGORIES;
+    return fallbackValue;
   }
 }
 
-function writeCategories(cats) {
-  fs.writeFileSync(CATEGORIES_FILE, JSON.stringify(cats, null, 2), 'utf8');
+async function writeConfigKey(key, localFile, value) {
+  if (useSupabase) {
+    const { error } = await supabase
+      .from('ooh_config')
+      .upsert({ key, data: value, updated_at: new Date().toISOString() }, { onConflict: 'key' });
+    if (error) {
+      console.error(`Supabase writeConfigKey(${key}) error:`, error.message);
+    }
+    return;
+  }
+  fs.writeFileSync(localFile, JSON.stringify(value, null, 2), 'utf8');
 }
 
-function readVendors() {
-  if (!fs.existsSync(VENDORS_FILE)) {
-    fs.writeFileSync(VENDORS_FILE, JSON.stringify(DEFAULT_VENDORS, null, 2), 'utf8');
-    return DEFAULT_VENDORS;
-  }
-  try {
-    return JSON.parse(fs.readFileSync(VENDORS_FILE, 'utf8'));
-  } catch {
-    return DEFAULT_VENDORS;
-  }
+async function readCategories() {
+  return readConfigKey('categories', CATEGORIES_FILE, DEFAULT_CLIENT_CATEGORIES);
 }
 
-function writeVendors(vendors) {
-  fs.writeFileSync(VENDORS_FILE, JSON.stringify(vendors, null, 2), 'utf8');
+async function writeCategories(cats) {
+  return writeConfigKey('categories', CATEGORIES_FILE, cats);
+}
+
+async function readVendors() {
+  return readConfigKey('vendors', VENDORS_FILE, DEFAULT_VENDORS);
+}
+
+async function writeVendors(vendors) {
+  return writeConfigKey('vendors', VENDORS_FILE, vendors);
 }
 
 function getSitePhysicalKey(site) {
@@ -267,7 +313,122 @@ function consolidateSitesByUid(sitesList) {
   return Array.from(map.values());
 }
 
-function readDb() {
+async function ensureStorageBucket() {
+  if (!useSupabase || storageBucketReady) return;
+  const { error } = await supabase.storage.getBucket(SUPABASE_STORAGE_BUCKET);
+  if (error) {
+    const { error: createErr } = await supabase.storage.createBucket(SUPABASE_STORAGE_BUCKET, {
+      public: true,
+    });
+    if (createErr && !String(createErr.message).toLowerCase().includes('already exists')) {
+      throw new Error(`Failed to create Supabase storage bucket "${SUPABASE_STORAGE_BUCKET}": ${createErr.message}`);
+    }
+  }
+  storageBucketReady = true;
+}
+
+async function uploadDataUrlToStorage(dataUrl, filename) {
+  const matches = String(dataUrl).match(/^data:image\/([A-Za-z0-9-+.]+);base64,(.+)$/);
+  if (!matches || matches.length !== 3) {
+    throw new Error('Malformed base64 image string');
+  }
+
+  const rawSubtype = matches[1].toLowerCase();
+  const ext = rawSubtype.replace('jpeg', 'jpg').replace('svg+xml', 'svg');
+  const mimeType = `image/${rawSubtype}`;
+  const buffer = Buffer.from(matches[2], 'base64');
+  const safeName = (filename || 'upload').replace(/[^a-zA-Z0-9_-]/g, '_');
+  const newFilename = `${Date.now()}_${Math.random().toString(36).slice(2, 6)}_${safeName}.${ext}`;
+
+  if (useSupabase) {
+    await ensureStorageBucket();
+    const { error: uploadError } = await supabase.storage
+      .from(SUPABASE_STORAGE_BUCKET)
+      .upload(newFilename, buffer, { contentType: mimeType, upsert: false });
+    if (uploadError) {
+      throw new Error(`Supabase storage upload failed: ${uploadError.message}`);
+    }
+    const { data: publicData } = supabase.storage
+      .from(SUPABASE_STORAGE_BUCKET)
+      .getPublicUrl(newFilename);
+    return { url: publicData.publicUrl, filename: newFilename };
+  }
+
+  const filePath = path.join(UPLOADS_DIR, newFilename);
+  fs.writeFileSync(filePath, buffer);
+  return { url: `/uploads/${newFilename}`, filename: newFilename };
+}
+
+async function persistPhotoArray(photos, fallbackPrefix) {
+  if (!Array.isArray(photos)) return photos;
+  const result = [];
+  for (const photo of photos) {
+    if (photo && typeof photo.url === 'string' && photo.url.startsWith('data:image/')) {
+      try {
+        const uploaded = await uploadDataUrlToStorage(photo.url, photo.caption || fallbackPrefix);
+        result.push({ ...photo, url: uploaded.url });
+      } catch (err) {
+        console.error('Image persistence failed, keeping original URL:', err.message);
+        result.push(photo);
+      }
+    } else {
+      result.push(photo);
+    }
+  }
+  return result;
+}
+
+async function persistSiteMedia(site) {
+  if (!site) return site;
+  const updated = { ...site };
+  if (Array.isArray(updated.photographs)) {
+    updated.photographs = await persistPhotoArray(updated.photographs, updated.uid || 'site');
+  }
+  if (Array.isArray(updated.campaign_history)) {
+    const nextHistory = [];
+    for (const camp of updated.campaign_history) {
+      if (camp && Array.isArray(camp.photographs)) {
+        nextHistory.push({
+          ...camp,
+          photographs: await persistPhotoArray(camp.photographs, camp.client_name || updated.uid || 'campaign'),
+        });
+      } else {
+        nextHistory.push(camp);
+      }
+    }
+    updated.campaign_history = nextHistory;
+  }
+  return updated;
+}
+
+async function readDb() {
+  if (useSupabase) {
+    const { data, error } = await supabase
+      .from('ooh_sites')
+      .select('uid, data');
+    if (error) {
+      console.error('Supabase readDb error:', error.message);
+      return [];
+    }
+    if (!data || data.length === 0) {
+      // Seed once from local data/sites.json if available
+      if (fs.existsSync(DB_FILE)) {
+        try {
+          const seedRaw = JSON.parse(fs.readFileSync(DB_FILE, 'utf8'));
+          const consolidatedSeed = consolidateSitesByUid(seedRaw);
+          if (consolidatedSeed.length > 0) {
+            await writeDb(consolidatedSeed);
+            return consolidatedSeed;
+          }
+        } catch (err) {
+          console.error('Failed seeding sites from local sites.json:', err);
+        }
+      }
+      return [];
+    }
+    return consolidateSitesByUid(data.map((row) => row.data));
+  }
+
   if (!fs.existsSync(DB_FILE)) {
     return [];
   }
@@ -283,22 +444,59 @@ function readDb() {
   }
 }
 
-function writeDb(sites) {
+async function writeDb(sites) {
   const consolidated = consolidateSitesByUid(sites);
+
+  if (useSupabase) {
+    const now = new Date().toISOString();
+    if (consolidated.length > 0) {
+      const rows = consolidated.map((s) => ({
+        uid: s.uid,
+        data: s,
+        updated_at: now,
+      }));
+      const { error: upsertErr } = await supabase
+        .from('ooh_sites')
+        .upsert(rows, { onConflict: 'uid' });
+      if (upsertErr) {
+        throw new Error(`Supabase writeDb upsert error: ${upsertErr.message}`);
+      }
+    }
+
+    // Remove any rows in Supabase that are no longer in consolidated
+    const { data: existingRows, error: listErr } = await supabase
+      .from('ooh_sites')
+      .select('uid');
+    if (!listErr && Array.isArray(existingRows)) {
+      const activeUids = new Set(consolidated.map((s) => s.uid));
+      const staleUids = existingRows.map((r) => r.uid).filter((uid) => !activeUids.has(uid));
+      if (staleUids.length > 0) {
+        const { error: delErr } = await supabase
+          .from('ooh_sites')
+          .delete()
+          .in('uid', staleUids);
+        if (delErr) {
+          console.error('Supabase writeDb delete stale error:', delErr.message);
+        }
+      }
+    }
+    return;
+  }
+
   fs.writeFileSync(DB_FILE, JSON.stringify(consolidated, null, 2), 'utf8');
 }
 
 // Sync helper
-function autoSyncVendorAndCategory(site) {
+async function autoSyncVendorAndCategory(site) {
   if (site.client_category) {
-    const cats = readCategories();
+    const cats = await readCategories();
     if (!cats.includes(site.client_category.trim())) {
       cats.push(site.client_category.trim());
-      writeCategories(cats);
+      await writeCategories(cats);
     }
   }
   if (site.vendor_name) {
-    const vendors = readVendors();
+    const vendors = await readVendors();
     const exists = vendors.some((v) => v.name.toLowerCase() === site.vendor_name.trim().toLowerCase());
     if (!exists) {
       vendors.push({
@@ -306,7 +504,7 @@ function autoSyncVendorAndCategory(site) {
         name: site.vendor_name.trim(),
         phone: site.vendor_contact?.trim() || undefined,
       });
-      writeVendors(vendors);
+      await writeVendors(vendors);
     }
   }
 }
@@ -315,43 +513,48 @@ function autoSyncVendorAndCategory(site) {
 
 // Health Check
 app.get('/api/health', (req, res) => {
-  res.json({ status: 'ok', service: 'BlitzDeck & SiteSync OOH API', timestamp: new Date().toISOString() });
+  res.json({
+    status: 'ok',
+    service: 'BlitzDeck & SiteSync OOH API',
+    persistence: useSupabase ? 'supabase' : 'local-file',
+    timestamp: new Date().toISOString(),
+  });
 });
 
 // GET /api/categories
-app.get('/api/categories', (req, res) => {
-  const categories = readCategories();
+app.get('/api/categories', async (req, res) => {
+  const categories = await readCategories();
   res.json({ categories });
 });
 
 // POST /api/categories
-app.post('/api/categories', (req, res) => {
+app.post('/api/categories', async (req, res) => {
   const { name } = req.body;
   if (!name || !name.trim()) return res.status(400).json({ error: 'Category name is required' });
 
-  const categories = readCategories();
+  const categories = await readCategories();
   const trimmed = name.trim();
   if (!categories.includes(trimmed)) {
     categories.push(trimmed);
-    writeCategories(categories);
+    await writeCategories(categories);
   }
   res.json({ success: true, categories });
 });
 
 // GET /api/vendors
-app.get('/api/vendors', (req, res) => {
-  const vendors = readVendors();
+app.get('/api/vendors', async (req, res) => {
+  const vendors = await readVendors();
   res.json({ vendors });
 });
 
 // POST /api/vendors
-app.post('/api/vendors', (req, res) => {
+app.post('/api/vendors', async (req, res) => {
   const vendorData = req.body;
   if (!vendorData || !vendorData.name || !vendorData.name.trim()) {
     return res.status(400).json({ error: 'Vendor name is required' });
   }
 
-  const vendors = readVendors();
+  const vendors = await readVendors();
   const trimmedName = vendorData.name.trim();
   const existing = vendors.find((v) => v.name.toLowerCase() === trimmedName.toLowerCase());
 
@@ -364,15 +567,15 @@ app.post('/api/vendors', (req, res) => {
       email: vendorData.email?.trim(),
     };
     vendors.push(newVendor);
-    writeVendors(vendors);
+    await writeVendors(vendors);
     return res.status(201).json({ success: true, vendor: newVendor, vendors });
   }
   res.json({ success: true, vendor: existing, vendors });
 });
 
 // GET /api/sites - list with search & filters
-app.get('/api/sites', (req, res) => {
-  let sites = readDb();
+app.get('/api/sites', async (req, res) => {
+  let sites = await readDb();
   const { q, category, illumination, status, city, clientCategory, vendor } = req.query;
 
   if (q) {
@@ -417,71 +620,72 @@ app.get('/api/sites', (req, res) => {
 });
 
 // GET /api/sites/:uid - single site
-app.get('/api/sites/:uid', (req, res) => {
-  const sites = readDb();
+app.get('/api/sites/:uid', async (req, res) => {
+  const sites = await readDb();
   const site = sites.find((s) => s.uid === req.params.uid);
   if (!site) return res.status(404).json({ error: 'Site not found' });
   res.json(site);
 });
 
 // POST /api/sites - create or consolidate site
-app.post('/api/sites', (req, res) => {
-  const newSite = req.body;
-  if (!newSite.uid || !newSite.site_name || !newSite.category) {
+app.post('/api/sites', async (req, res) => {
+  const incomingSite = await persistSiteMedia(req.body);
+  if (!incomingSite.uid || !incomingSite.site_name || !incomingSite.category) {
     return res.status(400).json({ error: 'Missing mandatory fields: uid, site_name, category' });
   }
 
-  const sites = readDb();
+  const sites = await readDb();
   const existingIndex = sites.findIndex(
-    (s) => String(s.uid).trim().toUpperCase() === String(newSite.uid).trim().toUpperCase()
+    (s) => String(s.uid).trim().toUpperCase() === String(incomingSite.uid).trim().toUpperCase()
   );
 
   if (existingIndex !== -1) {
     // UID already exists: consolidate and group campaigns together under single UID card
-    const consolidated = consolidateSitesByUid([sites[existingIndex], newSite]);
+    const consolidated = consolidateSitesByUid([sites[existingIndex], incomingSite]);
     const merged = consolidated[0];
     sites[existingIndex] = merged;
-    autoSyncVendorAndCategory(merged);
-    writeDb(sites);
+    await autoSyncVendorAndCategory(merged);
+    await writeDb(sites);
     return res.status(200).json(merged);
   }
 
   const siteWithTimestamps = {
-    ...newSite,
-    created_at: newSite.created_at || new Date().toISOString(),
+    ...incomingSite,
+    created_at: incomingSite.created_at || new Date().toISOString(),
     updated_at: new Date().toISOString(),
   };
 
-  autoSyncVendorAndCategory(siteWithTimestamps);
+  await autoSyncVendorAndCategory(siteWithTimestamps);
 
   sites.push(siteWithTimestamps);
-  writeDb(sites);
+  await writeDb(sites);
   res.status(201).json(siteWithTimestamps);
 });
 
 // PUT /api/sites/:uid - update site
-app.put('/api/sites/:uid', (req, res) => {
-  const sites = readDb();
+app.put('/api/sites/:uid', async (req, res) => {
+  const sites = await readDb();
   const idx = sites.findIndex((s) => s.uid === req.params.uid);
   if (idx === -1) return res.status(404).json({ error: 'Site not found' });
 
+  const incomingBody = await persistSiteMedia(req.body);
   const updatedSite = {
     ...sites[idx],
-    ...req.body,
+    ...incomingBody,
     uid: req.params.uid,
     updated_at: new Date().toISOString(),
   };
 
-  autoSyncVendorAndCategory(updatedSite);
+  await autoSyncVendorAndCategory(updatedSite);
 
   sites[idx] = updatedSite;
-  writeDb(sites);
+  await writeDb(sites);
   res.json(updatedSite);
 });
 
 // POST /api/sites/:uid/campaigns - append campaign history to site
-app.post('/api/sites/:uid/campaigns', (req, res) => {
-  const sites = readDb();
+app.post('/api/sites/:uid/campaigns', async (req, res) => {
+  const sites = await readDb();
   const idx = sites.findIndex((s) => s.uid === req.params.uid);
   if (idx === -1) return res.status(404).json({ error: 'Site not found' });
 
@@ -490,6 +694,8 @@ app.post('/api/sites/:uid/campaigns', (req, res) => {
     return res.status(400).json({ error: 'Client name is required for campaign' });
   }
 
+  const persistedPhotos = await persistPhotoArray(photographs || [], client_name.trim());
+
   const campaignRecord = {
     id: 'camp-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
     client_name: client_name.trim(),
@@ -497,7 +703,7 @@ app.post('/api/sites/:uid/campaigns', (req, res) => {
     campaign_name: campaign_name?.trim() || undefined,
     start_date: start_date || undefined,
     end_date: end_date || undefined,
-    photographs: photographs || [],
+    photographs: persistedPhotos,
     rate_booked: rate_booked !== undefined && rate_booked !== '' ? Number(rate_booked) : undefined,
     notes: notes?.trim() || undefined,
     created_at: new Date().toISOString(),
@@ -525,56 +731,43 @@ app.post('/api/sites/:uid/campaigns', (req, res) => {
     updated_at: new Date().toISOString(),
   };
 
-  autoSyncVendorAndCategory(updatedSite);
+  await autoSyncVendorAndCategory(updatedSite);
   sites[idx] = updatedSite;
-  writeDb(sites);
+  await writeDb(sites);
 
   res.status(201).json({ success: true, campaign: campaignRecord, site: updatedSite });
 });
 
 // DELETE /api/sites/:uid - delete site
-app.delete('/api/sites/:uid', (req, res) => {
-  let sites = readDb();
+app.delete('/api/sites/:uid', async (req, res) => {
+  let sites = await readDb();
   const exists = sites.some((s) => s.uid === req.params.uid);
   if (!exists) return res.status(404).json({ error: 'Site not found' });
 
   sites = sites.filter((s) => s.uid !== req.params.uid);
-  writeDb(sites);
+  await writeDb(sites);
   res.json({ success: true, message: `Site ${req.params.uid} removed.` });
 });
 
-// POST /api/upload - image upload
-app.post('/api/upload', (req, res) => {
+// POST /api/upload - image upload (Supabase Storage when configured, local uploads/ fallback)
+app.post('/api/upload', async (req, res) => {
   const { dataUrl, filename } = req.body;
   if (!dataUrl || !dataUrl.startsWith('data:image/')) {
     return res.status(400).json({ error: 'Invalid image data URL' });
   }
 
   try {
-    const matches = dataUrl.match(/^data:image\/([A-Za-z-+\/]+);base64,(.+)$/);
-    if (!matches || matches.length !== 3) {
-      return res.status(400).json({ error: 'Malformed base64 image string' });
-    }
-
-    const ext = matches[1].replace('jpeg', 'jpg');
-    const base64Data = matches[2];
-    const safeName = (filename || 'upload').replace(/[^a-zA-Z0-9_-]/g, '_');
-    const newFilename = `${Date.now()}_${safeName}.${ext}`;
-    const filePath = path.join(UPLOADS_DIR, newFilename);
-
-    fs.writeFileSync(filePath, Buffer.from(base64Data, 'base64'));
-    const url = `/uploads/${newFilename}`;
-
-    res.json({ success: true, url, filename: newFilename });
+    const uploaded = await uploadDataUrlToStorage(dataUrl, filename);
+    res.json({ success: true, url: uploaded.url, filename: uploaded.filename });
   } catch (err) {
     console.error('Upload write failed:', err);
-    res.status(500).json({ error: 'Failed to write uploaded image' });
+    res.status(500).json({ error: 'Failed to store uploaded image' });
   }
 });
 
 // GET /api/stats
-app.get('/api/stats', (req, res) => {
-  const sites = readDb();
+app.get('/api/stats', async (req, res) => {
+  const sites = await readDb();
   const totalSites = sites.length;
   const available = sites.filter((s) => s.status === 'Available').length;
   const booked = sites.filter((s) => s.status === 'Booked').length;
@@ -620,5 +813,7 @@ if (fs.existsSync(DIST_DIR)) {
 }
 
 app.listen(PORT, () => {
-  console.log(`BlitzDeck & SiteSync OOH Server running on http://localhost:${PORT}`);
+  console.log(
+    `BlitzDeck & SiteSync OOH Server running on http://localhost:${PORT} (persistence: ${useSupabase ? `supabase + bucket "${SUPABASE_STORAGE_BUCKET}"` : 'local-file'})`
+  );
 });
