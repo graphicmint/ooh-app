@@ -1,7 +1,7 @@
 import { AuthUser } from '../types/auth';
 
 const AUTH_STORAGE_KEY = 'blitzdeck_auth_user_v2';
-const LEGACY_AUTH_STORAGE_KEY = 'interspace_auth_user_v1';
+const LEGACY_AUTH_STORAGE_KEY = 'ooh_auth_user_v1';
 
 export function getTodayDateCode(date: Date = new Date()): string {
   const dd = String(date.getDate()).padStart(2, '0');

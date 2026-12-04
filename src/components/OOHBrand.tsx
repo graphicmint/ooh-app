@@ -10,7 +10,7 @@ interface LogoProps {
 /**
  * Geometric OOH Suite emblem motif
  */
-export const InterspaceMotif: React.FC<{
+export const OOHMotif: React.FC<{
   className?: string;
   size?: number | string;
   variant?: 'gradient' | 'white' | 'circle';
@@ -53,7 +53,7 @@ export const InterspaceMotif: React.FC<{
 /**
  * Branded Suite Lockup for Landing Hub & Login Page
  */
-export const InterspaceLogo: React.FC<LogoProps> = ({
+export const OOHLogo: React.FC<LogoProps> = ({
   className = '',
   size = 'md',
 }) => {
@@ -98,7 +98,7 @@ export const InterspaceLogo: React.FC<LogoProps> = ({
 /**
  * Branded Logo Lockup for "BlitzDeck" (Planning & Data Retrieval)
  */
-export const InterspaceAdvantageLogo: React.FC<{
+export const OOHAdvantageLogo: React.FC<{
   className?: string;
   isDark?: boolean;
   withTagline?: boolean;
@@ -139,7 +139,7 @@ export const InterspaceAdvantageLogo: React.FC<{
 /**
  * Branded Logo Lockup for "SiteSync" (Data Input, Bulk Upload & Save Vault)
  */
-export const InterspaceDataBossLogo: React.FC<{
+export const OOHDataBossLogo: React.FC<{
   className?: string;
   isDark?: boolean;
   withTagline?: boolean;

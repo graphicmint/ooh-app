@@ -239,7 +239,7 @@ export async function generateOOHPresentation({
       w: 1.6,
       h: 0.28,
       rectRadius: 0.08,
-      fill: { color: 'FFF1F4' }, // Interspace Rose Tint
+      fill: { color: 'FFF1F4' }, // OOH Rose Tint
     });
     slide.addText(site.category, {
       x: 3.1,

@@ -11,9 +11,9 @@ import {
 import { AuthUser } from '../types/auth';
 import { authService } from '../services/auth';
 import {
-  InterspaceLogo,
+  OOHLogo,
   SubtleBrandWatermark,
-} from './InterspaceBrand';
+} from './OOHBrand';
 
 interface LoginPageProps {
   onLoginSuccess: (user: AuthUser) => void;
@@ -58,7 +58,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess, isDark }) 
         {/* Brand Header */}
         <div className="text-center space-y-3">
           <div className="flex justify-center mb-1">
-            <InterspaceLogo isDark={isDark} size="lg" />
+            <OOHLogo isDark={isDark} size="lg" />
           </div>
 
           <div className="space-y-1">

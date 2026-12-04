@@ -15,10 +15,10 @@ import {
 } from 'lucide-react';
 import { AuthUser } from '../types/auth';
 import {
-  InterspaceAdvantageLogo,
-  InterspaceDataBossLogo,
-  InterspaceLogo,
-} from './InterspaceBrand';
+  OOHAdvantageLogo,
+  OOHDataBossLogo,
+  OOHLogo,
+} from './OOHBrand';
 
 interface NavbarProps {
   currentPortal: 'landing' | 'advantage' | 'databoss';
@@ -63,12 +63,12 @@ export const Navbar: React.FC<NavbarProps> = ({
               title="Return to Portal Hub"
             >
               {currentPortal === 'advantage' ? (
-                <InterspaceAdvantageLogo isDark={isDark} />
+                <OOHAdvantageLogo isDark={isDark} />
               ) : currentPortal === 'databoss' ? (
-                <InterspaceDataBossLogo isDark={isDark} />
+                <OOHDataBossLogo isDark={isDark} />
               ) : (
                 <div className="flex items-center gap-3">
-                  <InterspaceLogo isDark={isDark} size="md" />
+                  <OOHLogo isDark={isDark} size="md" />
                   <div className="hidden sm:block border-l border-slate-200 dark:border-[#2C2E33] pl-3">
                     <span className="text-[11px] font-black uppercase tracking-widest text-[#AF1763] dark:text-[#e84c96]">
                       OOH Enterprise Suite

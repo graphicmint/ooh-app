@@ -417,8 +417,12 @@ async function readDb() {
           const seedRaw = JSON.parse(fs.readFileSync(DB_FILE, 'utf8'));
           const consolidatedSeed = consolidateSitesByUid(seedRaw);
           if (consolidatedSeed.length > 0) {
-            await writeDb(consolidatedSeed);
-            return consolidatedSeed;
+            const persistedSeed = [];
+            for (const site of consolidatedSeed) {
+              persistedSeed.push(await persistSiteMedia(site));
+            }
+            await writeDb(persistedSeed);
+            return persistedSeed;
           }
         } catch (err) {
           console.error('Failed seeding sites from local sites.json:', err);
@@ -449,17 +453,17 @@ async function writeDb(sites) {
 
   if (useSupabase) {
     const now = new Date().toISOString();
-    if (consolidated.length > 0) {
-      const rows = consolidated.map((s) => ({
+    for (const s of consolidated) {
+      const row = {
         uid: s.uid,
         data: s,
         updated_at: now,
-      }));
+      };
       const { error: upsertErr } = await supabase
         .from('ooh_sites')
-        .upsert(rows, { onConflict: 'uid' });
+        .upsert(row, { onConflict: 'uid' });
       if (upsertErr) {
-        throw new Error(`Supabase writeDb upsert error: ${upsertErr.message}`);
+        throw new Error(`Supabase writeDb upsert error (${s.uid}): ${upsertErr.message}`);
       }
     }
 

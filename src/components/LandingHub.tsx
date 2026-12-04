@@ -8,7 +8,7 @@ import {
   Layers,
   Sparkles,
 } from 'lucide-react';
-import { SubtleBrandWatermark } from './InterspaceBrand';
+import { SubtleBrandWatermark } from './OOHBrand';
 
 interface LandingHubProps {
   onSelectPortal: (portal: 'advantage' | 'databoss') => void;

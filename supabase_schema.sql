@@ -12,3 +12,10 @@ create table if not exists public.ooh_config (
   data jsonb not null,
   updated_at timestamptz not null default now()
 );
+
+alter table public.ooh_sites enable row level security;
+alter table public.ooh_config enable row level security;
+
+grant usage on schema public to service_role;
+grant all on table public.ooh_sites to service_role;
+grant all on table public.ooh_config to service_role;
