@@ -51,7 +51,7 @@ import {
 interface SiteFormModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSave: (site: OOHSite) => void;
+  onSave: (site: OOHSite) => void | Promise<void>;
   siteToEdit?: OOHSite | null;
   mode: 'add' | 'edit' | 'clone';
 }
@@ -181,6 +181,7 @@ export const SiteFormModal: React.FC<SiteFormModalProps> = ({
 
   // Pricing State
   const [ratePerMonth, setRatePerMonth] = useState<number>(350000);
+  const [isSaving, setIsSaving] = useState(false);
 
   // Photos State
   const [photos, setPhotos] = useState<OOHPhotograph[]>([]);
@@ -603,7 +604,7 @@ export const SiteFormModal: React.FC<SiteFormModalProps> = ({
   };
 
   // Validation
-  const validateForm = (): boolean => {
+  const validateForm = (): Record<string, string> => {
     const newErrors: Record<string, string> = {};
 
     if (!uid.trim()) newErrors.uid = 'Site UID is mandatory';
@@ -617,16 +618,20 @@ export const SiteFormModal: React.FC<SiteFormModalProps> = ({
     if (photos.length === 0) newErrors.photos = 'At least 1 high-resolution site photograph is mandatory';
 
     setErrors(newErrors);
-    return Object.keys(newErrors).length === 0;
+    return newErrors;
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!validateForm()) {
-      if (errors.uid || errors.siteName || errors.category) setActiveTab('basic');
-      else if (errors.address || errors.city) setActiveTab('location');
-      else if (errors.width || errors.height) setActiveTab('specs');
-      else if (errors.photos) setActiveTab('photos');
+    if (isSaving) return;
+
+    const validationErrors = validateForm();
+    if (Object.keys(validationErrors).length > 0) {
+      if (validationErrors.uid || validationErrors.siteName || validationErrors.category) setActiveTab('basic');
+      else if (validationErrors.address || validationErrors.city) setActiveTab('location');
+      else if (validationErrors.width || validationErrors.height) setActiveTab('specs');
+      else if (validationErrors.ratePerMonth) setActiveTab('pricing');
+      else if (validationErrors.photos) setActiveTab('photos');
       return;
     }
 
@@ -674,7 +679,12 @@ export const SiteFormModal: React.FC<SiteFormModalProps> = ({
       created_at: siteToEdit && mode === 'edit' ? siteToEdit.created_at : new Date().toISOString(),
     };
 
-    onSave(finalSite);
+    try {
+      setIsSaving(true);
+      await onSave(finalSite);
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   const tabs = [
@@ -1830,6 +1840,16 @@ export const SiteFormModal: React.FC<SiteFormModalProps> = ({
           )}
         </form>
 
+        {/* Validation Summary Banner */}
+        {Object.keys(errors).length > 0 && (
+          <div className="px-4 sm:px-6 py-2.5 bg-rose-50 dark:bg-rose-950/50 border-t border-rose-200 dark:border-rose-800/60 flex items-center gap-2 text-xs text-rose-700 dark:text-rose-300 shrink-0">
+            <AlertCircle className="w-4 h-4 shrink-0 text-rose-500" />
+            <span>
+              <strong>Please complete required fields:</strong> {Object.values(errors).join(' • ')}
+            </span>
+          </div>
+        )}
+
         {/* Modal Bottom Actions Bar */}
         <div className="flex items-center justify-between p-4 sm:px-6 border-t border-slate-200 dark:border-[#2C2E33] bg-slate-50 dark:bg-[#222631] shrink-0">
           <div className="flex items-center gap-2 text-xs text-slate-500">
@@ -1863,17 +1883,28 @@ export const SiteFormModal: React.FC<SiteFormModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors"
+              disabled={isSaving}
+              className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors disabled:opacity-50"
             >
               Cancel
             </button>
             <button
               type="button"
               onClick={handleSubmit}
-              className="px-5 py-2 rounded-xl text-xs font-bold bg-gradient-to-r from-[#AF1763] to-[#0DCAF0] hover:brightness-105 text-white shadow-md shadow-[#AF1763]/25 transition-all flex items-center gap-1.5"
+              disabled={isSaving}
+              className="px-5 py-2 rounded-xl text-xs font-bold bg-gradient-to-r from-[#AF1763] to-[#0DCAF0] hover:brightness-105 text-white shadow-md shadow-[#AF1763]/25 transition-all flex items-center gap-1.5 disabled:opacity-60 disabled:cursor-wait"
             >
-              <CheckCircle2 className="w-4 h-4" />
-              <span>{mode === 'edit' ? 'Update Site' : 'Save Site to Inventory'}</span>
+              {isSaving ? (
+                <>
+                  <RefreshCw className="w-4 h-4 animate-spin" />
+                  <span>Saving & Uploading...</span>
+                </>
+              ) : (
+                <>
+                  <CheckCircle2 className="w-4 h-4" />
+                  <span>{mode === 'edit' ? 'Update Site' : 'Save Site to Inventory'}</span>
+                </>
+              )}
             </button>
           </div>
         </div>

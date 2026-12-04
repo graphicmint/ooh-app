@@ -633,58 +633,68 @@ app.get('/api/sites/:uid', async (req, res) => {
 
 // POST /api/sites - create or consolidate site
 app.post('/api/sites', async (req, res) => {
-  const incomingSite = await persistSiteMedia(req.body);
-  if (!incomingSite.uid || !incomingSite.site_name || !incomingSite.category) {
-    return res.status(400).json({ error: 'Missing mandatory fields: uid, site_name, category' });
-  }
+  try {
+    const incomingSite = await persistSiteMedia(req.body);
+    if (!incomingSite.uid || !incomingSite.site_name || !incomingSite.category) {
+      return res.status(400).json({ error: 'Missing mandatory fields: uid, site_name, category' });
+    }
 
-  const sites = await readDb();
-  const existingIndex = sites.findIndex(
-    (s) => String(s.uid).trim().toUpperCase() === String(incomingSite.uid).trim().toUpperCase()
-  );
+    const sites = await readDb();
+    const existingIndex = sites.findIndex(
+      (s) => String(s.uid).trim().toUpperCase() === String(incomingSite.uid).trim().toUpperCase()
+    );
 
-  if (existingIndex !== -1) {
-    // UID already exists: consolidate and group campaigns together under single UID card
-    const consolidated = consolidateSitesByUid([sites[existingIndex], incomingSite]);
-    const merged = consolidated[0];
-    sites[existingIndex] = merged;
-    await autoSyncVendorAndCategory(merged);
+    if (existingIndex !== -1) {
+      // UID already exists: consolidate and group campaigns together under single UID card
+      const consolidated = consolidateSitesByUid([sites[existingIndex], incomingSite]);
+      const merged = consolidated[0];
+      sites[existingIndex] = merged;
+      await autoSyncVendorAndCategory(merged);
+      await writeDb(sites);
+      return res.status(200).json(merged);
+    }
+
+    const siteWithTimestamps = {
+      ...incomingSite,
+      created_at: incomingSite.created_at || new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    };
+
+    await autoSyncVendorAndCategory(siteWithTimestamps);
+
+    sites.push(siteWithTimestamps);
     await writeDb(sites);
-    return res.status(200).json(merged);
+    res.status(201).json(siteWithTimestamps);
+  } catch (err) {
+    console.error('POST /api/sites failed:', err);
+    res.status(500).json({ error: err?.message || 'Failed to save site to database' });
   }
-
-  const siteWithTimestamps = {
-    ...incomingSite,
-    created_at: incomingSite.created_at || new Date().toISOString(),
-    updated_at: new Date().toISOString(),
-  };
-
-  await autoSyncVendorAndCategory(siteWithTimestamps);
-
-  sites.push(siteWithTimestamps);
-  await writeDb(sites);
-  res.status(201).json(siteWithTimestamps);
 });
 
 // PUT /api/sites/:uid - update site
 app.put('/api/sites/:uid', async (req, res) => {
-  const sites = await readDb();
-  const idx = sites.findIndex((s) => s.uid === req.params.uid);
-  if (idx === -1) return res.status(404).json({ error: 'Site not found' });
+  try {
+    const sites = await readDb();
+    const idx = sites.findIndex((s) => s.uid === req.params.uid);
+    if (idx === -1) return res.status(404).json({ error: 'Site not found' });
 
-  const incomingBody = await persistSiteMedia(req.body);
-  const updatedSite = {
-    ...sites[idx],
-    ...incomingBody,
-    uid: req.params.uid,
-    updated_at: new Date().toISOString(),
-  };
+    const incomingBody = await persistSiteMedia(req.body);
+    const updatedSite = {
+      ...sites[idx],
+      ...incomingBody,
+      uid: req.params.uid,
+      updated_at: new Date().toISOString(),
+    };
 
-  await autoSyncVendorAndCategory(updatedSite);
+    await autoSyncVendorAndCategory(updatedSite);
 
-  sites[idx] = updatedSite;
-  await writeDb(sites);
-  res.json(updatedSite);
+    sites[idx] = updatedSite;
+    await writeDb(sites);
+    res.json(updatedSite);
+  } catch (err) {
+    console.error(`PUT /api/sites/${req.params.uid} failed:`, err);
+    res.status(500).json({ error: err?.message || 'Failed to update site in database' });
+  }
 });
 
 // POST /api/sites/:uid/campaigns - append campaign history to site

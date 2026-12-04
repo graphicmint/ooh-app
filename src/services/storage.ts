@@ -31,7 +31,7 @@ class StorageService {
   }
 
   private async checkApiAvailability(): Promise<boolean> {
-    if (this.apiAvailable !== null) return this.apiAvailable;
+    if (this.apiAvailable === true) return true;
     try {
       const res = await fetch('/api/health');
       this.apiAvailable = res.ok;
@@ -181,26 +181,41 @@ class StorageService {
     }
 
     // 1. Sync to backend API
-    try {
-      const isApi = await this.checkApiAvailability();
-      if (isApi) {
-        const existingRes = await fetch(`/api/sites/${site.uid}`);
-        if (existingRes.ok) {
-          await fetch(`/api/sites/${site.uid}`, {
+    let persistedSite: OOHSite = siteToSave;
+    const isApi = await this.checkApiAvailability();
+    if (isApi) {
+      const existingRes = await fetch(`/api/sites/${encodeURIComponent(site.uid)}`);
+      const saveRes = existingRes.ok
+        ? await fetch(`/api/sites/${encodeURIComponent(site.uid)}`, {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(siteToSave),
-          });
-        } else {
-          await fetch('/api/sites', {
+          })
+        : await fetch('/api/sites', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(siteToSave),
           });
+
+      if (!saveRes.ok) {
+        let errMsg = `Server rejected save (HTTP ${saveRes.status})`;
+        try {
+          const errJson = await saveRes.json();
+          if (errJson?.error) errMsg = errJson.error;
+        } catch {
+          // ignore non-JSON body
         }
+        throw new Error(errMsg);
       }
-    } catch {
-      this.apiAvailable = false;
+
+      try {
+        const savedFromServer = await saveRes.json();
+        if (savedFromServer && savedFromServer.uid) {
+          persistedSite = savedFromServer;
+        }
+      } catch {
+        // fallback to siteToSave
+      }
     }
 
     // 2. Sync to IndexedDB
@@ -209,16 +224,16 @@ class StorageService {
       await new Promise((resolve, reject) => {
         const transaction = db.transaction(STORE_SITES, 'readwrite');
         const store = transaction.objectStore(STORE_SITES);
-        const request = store.put(siteToSave);
-        request.onsuccess = () => resolve(siteToSave);
+        const request = store.put(persistedSite);
+        request.onsuccess = () => resolve(persistedSite);
         request.onerror = () => reject(request.error);
       });
     } catch {
       // ignore
     }
 
-    this.syncToLocalStorage(siteToSave);
-    return siteToSave;
+    this.syncToLocalStorage(persistedSite);
+    return persistedSite;
   }
 
   async addCampaignToSite(
