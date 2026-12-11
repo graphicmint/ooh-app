@@ -525,6 +525,14 @@ app.get('/api/health', (req, res) => {
   });
 });
 
+// Runtime public portal config (so Render env vars work without requiring a frontend rebuild)
+app.get('/api/config', (req, res) => {
+  const vasOohUrl = (process.env.VAS_OOH_URL || process.env.VITE_VAS_OOH_URL || '').trim();
+  res.json({
+    vasOohUrl,
+  });
+});
+
 // GET /api/categories
 app.get('/api/categories', async (req, res) => {
   const categories = await readCategories();

@@ -8,21 +8,59 @@ import {
   Loader2,
 } from 'lucide-react';
 
-const DEFAULT_VAS_URL =
-  (import.meta.env.VITE_VAS_OOH_URL as string | undefined)?.trim() ||
-  'http://127.0.0.1:8000';
+const BUILD_TIME_VAS_URL =
+  (import.meta.env.VITE_VAS_OOH_URL as string | undefined)?.trim() || '';
+
+const isLocalHost = () => {
+  if (typeof window === 'undefined') return false;
+  const host = window.location.hostname;
+  return host === 'localhost' || host === '127.0.0.1';
+};
 
 export const VasPortalView: React.FC = () => {
-  const [status, setStatus] = useState<'checking' | 'online' | 'offline'>('checking');
+  const [vasUrl, setVasUrl] = useState<string>(() => {
+    if (BUILD_TIME_VAS_URL) return BUILD_TIME_VAS_URL.replace(/\/$/, '');
+    return isLocalHost() ? 'http://127.0.0.1:8000' : '';
+  });
+  const [status, setStatus] = useState<'checking' | 'online' | 'offline' | 'unconfigured'>('checking');
   const [geminiReady, setGeminiReady] = useState<boolean>(false);
   const [reloadKey, setReloadKey] = useState<number>(0);
 
-  const checkHealth = async () => {
+  const resolveAndCheck = async () => {
     setStatus('checking');
+
+    let targetUrl = BUILD_TIME_VAS_URL.replace(/\/$/, '');
+
+    // Check runtime config from server.js (picks up Render VAS_OOH_URL / VITE_VAS_OOH_URL)
+    if (!targetUrl) {
+      try {
+        const cfgRes = await fetch('/api/config');
+        if (cfgRes.ok) {
+          const cfg = await cfgRes.json().catch(() => ({}));
+          if (cfg?.vasOohUrl) {
+            targetUrl = String(cfg.vasOohUrl).trim().replace(/\/$/, '');
+          }
+        }
+      } catch {
+        // Ignore config fetch failure (e.g., pure Vite dev without Express)
+      }
+    }
+
+    // Only fall back to local 127.0.0.1:8000 when running locally,
+    // so public HTTPS deployments never trigger the browser's Local Network Access prompt.
+    if (!targetUrl && isLocalHost()) {
+      targetUrl = 'http://127.0.0.1:8000';
+    }
+
+    setVasUrl(targetUrl);
+
+    if (!targetUrl) {
+      setStatus('unconfigured');
+      return;
+    }
+
     try {
-      const res = await fetch(`${DEFAULT_VAS_URL.replace(/\/$/, '')}/api/health`, {
-        method: 'GET',
-      });
+      const res = await fetch(`${targetUrl}/api/health`, { method: 'GET' });
       if (res.ok) {
         const data = await res.json().catch(() => ({}));
         setGeminiReady(Boolean(data?.gemini_configured));
@@ -36,12 +74,12 @@ export const VasPortalView: React.FC = () => {
   };
 
   useEffect(() => {
-    checkHealth();
+    resolveAndCheck();
   }, []);
 
   const handleReload = () => {
     setReloadKey((k) => k + 1);
-    checkHealth();
+    resolveAndCheck();
   };
 
   return (
@@ -65,10 +103,15 @@ export const VasPortalView: React.FC = () => {
                 <CheckCircle2 className="w-3 h-3" />
                 Engine Online{geminiReady ? ' • Gemini AI Active' : ''}
               </span>
+            ) : status === 'unconfigured' ? (
+              <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30">
+                <AlertTriangle className="w-3 h-3" />
+                Cloud URL Not Configured
+              </span>
             ) : (
               <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30">
                 <AlertTriangle className="w-3 h-3" />
-                VAS-OOH Server Offline
+                VAS-OOH Server Waking / Offline
               </span>
             )}
           </div>
@@ -84,40 +127,66 @@ export const VasPortalView: React.FC = () => {
               <span>Reload</span>
             </button>
 
-            <a
-              href={DEFAULT_VAS_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-[#F59E0B]/15 text-[#d97706] dark:text-[#fbbf24] border border-[#F59E0B]/30 hover:bg-[#F59E0B]/25 flex items-center gap-1.5 transition-colors"
-              title="Open VAS-OOH in a full browser tab"
-            >
-              <span>Open Full Tab</span>
-              <ExternalLink className="w-3 h-3" />
-            </a>
+            {vasUrl && (
+              <a
+                href={vasUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-[#F59E0B]/15 text-[#d97706] dark:text-[#fbbf24] border border-[#F59E0B]/30 hover:bg-[#F59E0B]/25 flex items-center gap-1.5 transition-colors"
+                title="Open VAS-OOH in a full browser tab"
+              >
+                <span>Open Full Tab</span>
+                <ExternalLink className="w-3 h-3" />
+              </a>
+            )}
           </div>
         </div>
       </div>
 
-      {/* Main Embedded VAS-OOH Studio or Offline Helper */}
-      {status === 'offline' ? (
+      {/* Main Embedded VAS-OOH Studio or Helper */}
+      {status === 'unconfigured' ? (
         <div className="flex-1 flex items-center justify-center p-8 bg-slate-50 dark:bg-[#06080d]">
           <div className="max-w-lg w-full rounded-2xl border border-amber-500/30 bg-white dark:bg-[#191C24] p-7 text-center shadow-xl">
             <div className="w-14 h-14 mx-auto mb-4 rounded-2xl bg-gradient-to-tr from-[#F59E0B] to-[#F97316] text-white flex items-center justify-center shadow-lg shadow-[#F59E0B]/25">
               <Activity className="w-7 h-7" />
             </div>
             <h2 className="text-lg font-extrabold text-slate-900 dark:text-white">
-              VAS-OOH Engine Not Reachable
+              Connect VAS-OOH Cloud Service
             </h2>
             <p className="mt-2 text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-              Could not reach the VAS-OOH backend at{' '}
-              <code className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-[#0F1117] text-[#F59E0B] font-mono">
-                {DEFAULT_VAS_URL}
-              </code>
-              . Make sure the OOH VisionLab FastAPI service in{' '}
+              Deploy <code className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-[#0F1117] text-[#F59E0B] font-mono">ooh-vas-portal</code> as a Render Docker Web Service, then set{' '}
               <code className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-[#0F1117] text-slate-300 font-mono">
-                ooh-vas-portal/backend
+                VAS_OOH_URL
               </code>{' '}
-              is running, then click Retry.
+              in this service&apos;s Render Environment Variables to your deployed HTTPS URL.
+            </p>
+            <div className="mt-5 flex items-center justify-center">
+              <button
+                type="button"
+                onClick={handleReload}
+                className="px-4 py-2 rounded-xl text-xs font-bold bg-gradient-to-r from-[#F59E0B] to-[#F97316] text-white shadow-md hover:brightness-110 flex items-center gap-1.5 cursor-pointer"
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+                <span>Check Connection</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : status === 'offline' ? (
+        <div className="flex-1 flex items-center justify-center p-8 bg-slate-50 dark:bg-[#06080d]">
+          <div className="max-w-lg w-full rounded-2xl border border-amber-500/30 bg-white dark:bg-[#191C24] p-7 text-center shadow-xl">
+            <div className="w-14 h-14 mx-auto mb-4 rounded-2xl bg-gradient-to-tr from-[#F59E0B] to-[#F97316] text-white flex items-center justify-center shadow-lg shadow-[#F59E0B]/25">
+              <Activity className="w-7 h-7" />
+            </div>
+            <h2 className="text-lg font-extrabold text-slate-900 dark:text-white">
+              VAS-OOH Engine Starting or Unreachable
+            </h2>
+            <p className="mt-2 text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+              Could not reach the VAS-OOH service at{' '}
+              <code className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-[#0F1117] text-[#F59E0B] font-mono">
+                {vasUrl}
+              </code>
+              . If hosted on Render Free Tier, wait ~30 seconds for the service to wake up and click Retry.
             </p>
             <div className="mt-5 flex items-center justify-center gap-3">
               <button
@@ -129,7 +198,7 @@ export const VasPortalView: React.FC = () => {
                 <span>Retry Connection</span>
               </button>
               <a
-                href={DEFAULT_VAS_URL}
+                href={vasUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="px-4 py-2 rounded-xl text-xs font-semibold border border-slate-200 dark:border-[#2C2E33] text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#222631] flex items-center gap-1.5"
@@ -143,7 +212,7 @@ export const VasPortalView: React.FC = () => {
       ) : (
         <iframe
           key={reloadKey}
-          src={DEFAULT_VAS_URL}
+          src={vasUrl}
           title="VAS-OOH — OOH VisionLab Visual Attention Studio"
           className="w-full flex-1 border-0 min-h-[calc(100vh-8.5rem)] bg-[#06080d]"
           allow="clipboard-read; clipboard-write"
