@@ -527,7 +527,15 @@ app.get('/api/health', (req, res) => {
 
 // Runtime public portal config (so Render env vars work without requiring a frontend rebuild)
 app.get('/api/config', (req, res) => {
-  const vasOohUrl = (process.env.VAS_OOH_URL || process.env.VITE_VAS_OOH_URL || '').trim();
+  const defaultCloudVasUrl =
+    process.env.RENDER || process.env.NODE_ENV === 'production'
+      ? 'https://ooh-vas-portal.onrender.com'
+      : '';
+  const vasOohUrl = (
+    process.env.VAS_OOH_URL ||
+    process.env.VITE_VAS_OOH_URL ||
+    defaultCloudVasUrl
+  ).trim();
   res.json({
     vasOohUrl,
   });
