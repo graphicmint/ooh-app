@@ -3,6 +3,7 @@ import type { OOHSite } from '../types/ooh';
 import {
   Zap,
   RefreshCw,
+  Activity,
   ArrowRight,
   CheckCircle2,
   Layers,
@@ -11,7 +12,7 @@ import {
 import { SubtleBrandWatermark } from './OOHBrand';
 
 interface LandingHubProps {
-  onSelectPortal: (portal: 'advantage' | 'databoss') => void;
+  onSelectPortal: (portal: 'advantage' | 'databoss' | 'vas') => void;
   sites: OOHSite[];
   storedVendorsCount: number;
   storedCategoriesCount: number;
@@ -50,15 +51,16 @@ export const LandingHub: React.FC<LandingHubProps> = ({
           Select Your Operational Portal
         </h1>
 
-        <p className="mt-4 text-sm sm:text-base text-slate-600 dark:text-slate-400 leading-relaxed font-normal max-w-2xl mx-auto">
+        <p className="mt-4 text-sm sm:text-base text-slate-600 dark:text-slate-400 leading-relaxed font-normal max-w-3xl mx-auto">
           Choose between{' '}
-          <strong className="text-[#AF1763] dark:text-[#e84c96] font-semibold">BlitzDeck</strong> for media planning, OOH analytics & client pitch retrieval, or{' '}
-          <strong className="text-[#0DCAF0] font-semibold">SiteSync</strong> for inventory input, bulk spreadsheet upload & database management.
+          <strong className="text-[#AF1763] dark:text-[#e84c96] font-semibold">BlitzDeck</strong> for media planning, OOH analytics &amp; client pitch retrieval,{' '}
+          <strong className="text-[#0DCAF0] font-semibold">SiteSync</strong> for inventory input, bulk spreadsheet upload &amp; database management, or{' '}
+          <strong className="text-[#F59E0B] font-semibold">VAS-OOH</strong> for visual attention saliency &amp; AI creative pre-testing.
         </p>
       </div>
 
-      {/* Dual Portal Cards */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-10 items-stretch max-w-6xl mx-auto w-full relative z-10">
+      {/* Tri-Portal Cards */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 xl:gap-8 items-stretch max-w-7xl mx-auto w-full relative z-10">
         {/* Portal 1: BlitzDeck */}
         <div
           onClick={() => onSelectPortal('advantage')}
@@ -196,10 +198,79 @@ export const LandingHub: React.FC<LandingHubProps> = ({
             </button>
           </div>
         </div>
+
+        {/* Portal 3: VAS-OOH */}
+        <div
+          onClick={() => onSelectPortal('vas')}
+          className="group relative flex flex-col justify-between rounded-3xl p-8 sm:p-9 bg-white dark:bg-[#191C24] border border-slate-200 dark:border-[#2C2E33] hover:border-[#F59E0B] dark:hover:border-[#F59E0B] shadow-xl hover:shadow-2xl hover:shadow-[#F59E0B]/15 transition-all duration-300 cursor-pointer overflow-hidden transform hover:-translate-y-1"
+        >
+          <div className="absolute -top-24 -right-24 w-64 h-64 bg-gradient-to-br from-[#F59E0B]/20 via-[#F97316]/10 to-transparent rounded-full blur-3xl pointer-events-none group-hover:scale-125 transition-transform" />
+
+          <div>
+            <div className="flex items-center justify-between mb-6">
+              <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-[#F59E0B] to-[#F97316] text-white flex items-center justify-center shadow-lg shadow-[#F59E0B]/25 group-hover:scale-105 transition-transform p-[2px]">
+                <div className="w-full h-full rounded-[14px] bg-white dark:bg-[#191C24] flex items-center justify-center">
+                  <Activity className="w-7 h-7 text-[#F59E0B]" />
+                </div>
+              </div>
+
+              <span className="px-3 py-1 rounded-full text-xs font-bold tracking-wide uppercase bg-[#F59E0B]/10 dark:bg-[#F59E0B]/15 text-[#d97706] dark:text-[#fbbf24] border border-[#F59E0B]/30">
+                Visual Attention AI
+              </span>
+            </div>
+
+            <div className="space-y-1">
+              <div className="text-[11px] font-bold tracking-wider uppercase text-slate-400">
+                Visual Saliency &amp; Creative Pre-Testing
+              </div>
+              <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white group-hover:text-[#F59E0B] transition-colors flex items-center gap-2">
+                <span>VAS-OOH</span>
+              </h2>
+            </div>
+
+            <p className="mt-2.5 text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
+              Pre-test outdoor &amp; retail creatives before printing. Generate 3–5s visual saliency heatmaps, composite artwork onto real site photos, and run Gemini AI legibility &amp; attention audits.
+            </p>
+
+            <div className="mt-4 inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-[#0F1117] border border-slate-200 dark:border-[#2C2E33] text-xs text-slate-600 dark:text-slate-300">
+              <Sparkles className="w-3.5 h-3.5 text-[#F59E0B]" />
+              <span className="font-semibold">OOH VisionLab Saliency &amp; AI Audit Engine</span>
+            </div>
+
+            <div className="mt-6 pt-6 border-t border-slate-100 dark:border-[#2C2E33] space-y-3">
+              <div className="flex items-start gap-2.5 text-xs text-slate-700 dark:text-slate-300">
+                <CheckCircle2 className="w-4 h-4 text-[#F59E0B] shrink-0 mt-0.5" />
+                <span><strong>Saliency Heatmaps &amp; Gaze Paths:</strong> Predict immediate viewer focus zones and 3–5s attention distribution.</span>
+              </div>
+              <div className="flex items-start gap-2.5 text-xs text-slate-700 dark:text-slate-300">
+                <CheckCircle2 className="w-4 h-4 text-[#F97316] shrink-0 mt-0.5" />
+                <span><strong>Site Compositing &amp; Corner-Pin:</strong> Warp creatives onto real hoarding photos with precision loupe alignment.</span>
+              </div>
+              <div className="flex items-start gap-2.5 text-xs text-slate-700 dark:text-slate-300">
+                <CheckCircle2 className="w-4 h-4 text-[#AF1763] dark:text-[#e84c96] shrink-0 mt-0.5" />
+                <span><strong>AI Creative Critique &amp; AOIs:</strong> Score brand logo, CTA &amp; headline share across 15m–200m viewing distances.</span>
+              </div>
+              <div className="flex items-start gap-2.5 text-xs text-slate-700 dark:text-slate-300">
+                <CheckCircle2 className="w-4 h-4 text-[#198754] dark:text-[#20c975] shrink-0 mt-0.5" />
+                <span><strong>Campaign Pitch Reports:</strong> Export visual attention telemetry to client-ready PPTX, JPG &amp; PDF reports.</span>
+              </div>
+            </div>
+          </div>
+
+          <div className="mt-8 pt-6 border-t border-slate-100 dark:border-[#2C2E33] flex items-center justify-between">
+            <span className="text-xs font-bold text-[#d97706] dark:text-[#fbbf24] group-hover:underline">
+              Open OOH VisionLab Studio
+            </span>
+            <button className="px-5 py-2.5 rounded-xl text-xs font-bold bg-gradient-to-r from-[#F59E0B] to-[#F97316] hover:brightness-110 text-white shadow-md shadow-[#F59E0B]/25 flex items-center gap-2 transition-all">
+              <span>Launch VAS-OOH</span>
+              <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+            </button>
+          </div>
+        </div>
       </div>
 
       {/* Portfolio Quick Glance Stats Ribbon */}
-      <div className="mt-12 bg-white dark:bg-[#191C24] rounded-2xl border border-slate-200 dark:border-[#2C2E33] p-6 shadow-sm max-w-6xl mx-auto w-full relative z-10">
+      <div className="mt-12 bg-white dark:bg-[#191C24] rounded-2xl border border-slate-200 dark:border-[#2C2E33] p-6 shadow-sm max-w-7xl mx-auto w-full relative z-10">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 mb-4 border-b border-slate-100 dark:border-[#2C2E33]">
           <div>
             <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">

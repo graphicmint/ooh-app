@@ -7,6 +7,7 @@ import { consolidateSitesByUid } from './utils/consolidateSites';
 import { Navbar } from './components/Navbar';
 import { LandingHub } from './components/LandingHub';
 import { DataBossStudio } from './components/DataBossStudio';
+import { VasPortalView } from './components/VasPortalView';
 import { LoginPage } from './components/LoginPage';
 import { StatsBar } from './components/StatsBar';
 import { FilterToolbar, type ViewMode } from './components/FilterToolbar';
@@ -39,10 +40,10 @@ export function App() {
     return null;
   });
 
-  // Active Portal State ('landing' | 'advantage' | 'databoss')
-  const [activePortal, setActivePortal] = useState<'landing' | 'advantage' | 'databoss'>('landing');
+  // Active Portal State ('landing' | 'advantage' | 'databoss' | 'vas')
+  const [activePortal, setActivePortal] = useState<'landing' | 'advantage' | 'databoss' | 'vas'>('landing');
 
-  const handleSelectPortal = (portal: 'landing' | 'advantage' | 'databoss') => {
+  const handleSelectPortal = (portal: 'landing' | 'advantage' | 'databoss' | 'vas') => {
     setActivePortal(portal);
     if (typeof window !== 'undefined') {
       localStorage.setItem('blitzdeck_active_portal', portal);
@@ -480,6 +481,8 @@ export function App() {
           storedCategoriesCount={storedCategories.length}
           onOpenAddSite={handleOpenAddSite}
         />
+      ) : activePortal === 'vas' ? (
+        <VasPortalView />
       ) : activePortal === 'databoss' ? (
         <DataBossStudio
           sites={sites}
@@ -638,9 +641,9 @@ export function App() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500 dark:text-slate-400">
           <div className="flex items-center gap-2">
             <span className="font-bold text-slate-800 dark:text-white">
-              BlitzDeck & SiteSync
+              BlitzDeck, SiteSync &amp; VAS-OOH
             </span>
-            <span>• Outdoor Media Planning & Master Vault Architecture</span>
+            <span>• Outdoor Media Planning, Master Vault &amp; Visual Attention AI</span>
           </div>
           <div className="flex items-center gap-3">
             <button
@@ -659,6 +662,15 @@ export function App() {
               }`}
             >
               SiteSync
+            </button>
+            <span>•</span>
+            <button
+              onClick={() => handleSelectPortal('vas')}
+              className={`hover:underline transition-colors ${
+                activePortal === 'vas' ? 'font-bold text-[#F59E0B]' : ''
+              }`}
+            >
+              VAS-OOH
             </button>
             <span>•</span>
             <button

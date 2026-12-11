@@ -12,17 +12,19 @@ import {
   LogOut,
   Zap,
   RefreshCw,
+  Activity,
 } from 'lucide-react';
 import { AuthUser } from '../types/auth';
 import {
   OOHAdvantageLogo,
   OOHDataBossLogo,
+  OOHVasLogo,
   OOHLogo,
 } from './OOHBrand';
 
 interface NavbarProps {
-  currentPortal: 'landing' | 'advantage' | 'databoss';
-  onSelectPortal: (portal: 'landing' | 'advantage' | 'databoss') => void;
+  currentPortal: 'landing' | 'advantage' | 'databoss' | 'vas';
+  onSelectPortal: (portal: 'landing' | 'advantage' | 'databoss' | 'vas') => void;
   onAddSite: () => void;
   onAddCampaign?: () => void;
   onExportExcel: () => void;
@@ -66,6 +68,8 @@ export const Navbar: React.FC<NavbarProps> = ({
                 <OOHAdvantageLogo isDark={isDark} />
               ) : currentPortal === 'databoss' ? (
                 <OOHDataBossLogo isDark={isDark} />
+              ) : currentPortal === 'vas' ? (
+                <OOHVasLogo isDark={isDark} />
               ) : (
                 <div className="flex items-center gap-3">
                   <OOHLogo isDark={isDark} size="md" />
@@ -118,6 +122,18 @@ export const Navbar: React.FC<NavbarProps> = ({
             >
               <RefreshCw className="w-3.5 h-3.5" />
               <span>SiteSync</span>
+            </button>
+
+            <button
+              onClick={() => onSelectPortal('vas')}
+              className={`px-3 py-1.5 rounded-xl flex items-center gap-1.5 transition-all ${
+                currentPortal === 'vas'
+                  ? 'bg-gradient-to-r from-[#F59E0B] to-[#F97316] text-white shadow-md shadow-[#F59E0B]/25'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-[#F59E0B]'
+              }`}
+            >
+              <Activity className="w-3.5 h-3.5" />
+              <span>VAS-OOH</span>
             </button>
           </div>
 

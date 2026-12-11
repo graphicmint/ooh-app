@@ -1,5 +1,5 @@
 import React from 'react';
-import { Zap, RefreshCw, Layers } from 'lucide-react';
+import { Zap, RefreshCw, Layers, Activity } from 'lucide-react';
 
 interface LogoProps {
   className?: string;
@@ -170,6 +170,47 @@ export const OOHDataBossLogo: React.FC<{
         {withTagline && (
           <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium tracking-wide">
             Spreadsheet Ingestion, Dynamic UID & Vendor Master
+          </p>
+        )}
+      </div>
+    </div>
+  );
+};
+
+/**
+ * Branded Logo Lockup for "VAS-OOH" (Visual Attention & Creative Pre-Testing Studio)
+ */
+export const OOHVasLogo: React.FC<{
+  className?: string;
+  isDark?: boolean;
+  withTagline?: boolean;
+}> = ({ className = '', withTagline = true }) => {
+  return (
+    <div className={`flex items-center gap-3 ${className}`}>
+      <div className="relative group shrink-0">
+        <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-gradient-to-tr from-[#F59E0B] to-[#F97316] p-[2px] shadow-lg shadow-[#F59E0B]/25">
+          <div className="w-full h-full rounded-[14px] bg-white dark:bg-[#191C24] flex items-center justify-center overflow-hidden">
+            <Activity className="w-5 h-5 text-[#F59E0B] stroke-[2.4]" />
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <div className="flex items-center gap-1.5 sm:gap-2">
+          <span className="font-extrabold text-base sm:text-xl tracking-tight text-slate-900 dark:text-white">
+            VAS
+          </span>
+          <span className="font-black text-base sm:text-xl tracking-tight text-[#F59E0B] -ml-1.5">
+            -OOH
+          </span>
+          <span className="hidden sm:inline-block px-2 py-0.5 rounded text-[10px] font-bold tracking-wider uppercase bg-[#F59E0B]/10 text-[#d97706] dark:bg-[#F59E0B]/15 dark:text-[#fbbf24] border border-[#F59E0B]/30">
+            Visual Attention AI
+          </span>
+        </div>
+
+        {withTagline && (
+          <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium tracking-wide">
+            OOH VisionLab — Visual Saliency & Creative Pre-Testing Studio
           </p>
         )}
       </div>
