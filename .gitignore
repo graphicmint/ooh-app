@@ -26,3 +26,12 @@ dist-ssr
 push_to_github.bat
 
 start_app.bat
+
+# Local installer / env artifacts
+google-cloud-sdk/
+uninstaller.exe
+cloud_env.bat
+install_mode
+supercloud-16x16.ico
+.env
+
