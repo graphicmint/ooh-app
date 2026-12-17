@@ -18,13 +18,14 @@ import {
 interface LoginPageProps {
   onLoginSuccess: (user: AuthUser) => void;
   isDark: boolean;
+  isFieldMode?: boolean;
 }
 
-export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess, isDark }) => {
+export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess, isDark, isFieldMode = false }) => {
   const [email, setEmail] = useState('Graphicmint@gmail.com');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [rememberMe, setRememberMe] = useState(false);
+  const [rememberMe, setRememberMe] = useState(isFieldMode);
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
 
@@ -62,14 +63,23 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess, isDark }) 
           </div>
 
           <div className="space-y-1">
-            <h1 className="text-xl sm:text-2xl font-black tracking-tight text-slate-900 dark:text-white flex items-center justify-center gap-2">
-              <span>Enterprise OOH Portal</span>
+            <h1 className="text-xl sm:text-2xl font-black tracking-tight text-slate-900 dark:text-white flex items-center justify-center gap-2 flex-wrap">
+              <span>{isFieldMode ? 'SiteSync Field Ops' : 'Enterprise OOH Portal'}</span>
               <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#198754]/15 text-[#198754] dark:text-[#20c975] border border-[#198754]/30">
-                <ShieldCheck className="w-3 h-3" /> Secure
+                <ShieldCheck className="w-3 h-3" /> {isFieldMode ? 'Mobile App' : 'Secure'}
               </span>
             </h1>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              Sign in to access <strong className="text-[#AF1763] dark:text-[#e84c96]">BlitzDeck</strong> & <strong className="text-[#0DCAF0]">SiteSync</strong>
+              {isFieldMode ? (
+                <>
+                  On-site camera, GPS &amp; inventory sync connected directly to{' '}
+                  <strong className="text-emerald-400">SiteSync &amp; BlitzDeck DB</strong>
+                </>
+              ) : (
+                <>
+                  Sign in to access <strong className="text-[#AF1763] dark:text-[#e84c96]">BlitzDeck</strong> &amp; <strong className="text-[#0DCAF0]">SiteSync</strong>
+                </>
+              )}
             </p>
           </div>
         </div>

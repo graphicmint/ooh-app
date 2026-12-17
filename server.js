@@ -1,6 +1,7 @@
 import express from 'express';
 import cors from 'cors';
 import fs from 'fs';
+import os from 'os';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { createClient } from '@supabase/supabase-js';
@@ -37,12 +38,13 @@ const DIST_DIR = path.join(__dirname, 'dist');
 if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
 if (!fs.existsSync(UPLOADS_DIR)) fs.mkdirSync(UPLOADS_DIR, { recursive: true });
 
-// Serve static assets
+// Serve static assets (including PWA manifest, service worker, and icons)
 app.use('/assets', express.static(path.join(PUBLIC_DIR, 'assets')));
 app.use('/uploads', express.static(UPLOADS_DIR));
 if (fs.existsSync(DIST_DIR)) {
   app.use(express.static(DIST_DIR));
 }
+app.use(express.static(PUBLIC_DIR));
 
 // Default Seed Data
 const DEFAULT_CLIENT_CATEGORIES = [
@@ -536,8 +538,27 @@ app.get('/api/config', (req, res) => {
     process.env.VITE_VAS_OOH_URL ||
     defaultCloudVasUrl
   ).trim();
+  // Detect local Wi-Fi / LAN IPv4 so desktop localhost can generate a phone-reachable /field URL
+  let lanIp = '';
+  try {
+    const nets = os.networkInterfaces();
+    for (const name of Object.keys(nets)) {
+      for (const net of nets[name] || []) {
+        if (net.family === 'IPv4' && !net.internal) {
+          lanIp = net.address;
+          break;
+        }
+      }
+      if (lanIp) break;
+    }
+  } catch {
+    // ignore
+  }
+
   res.json({
     vasOohUrl,
+    lanIp,
+    port: Number(PORT),
   });
 });
 

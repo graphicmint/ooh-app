@@ -8,11 +8,16 @@ import {
   CheckCircle2,
   Layers,
   Sparkles,
+  Smartphone,
+  Camera,
+  MapPin,
+  QrCode,
 } from 'lucide-react';
 import { SubtleBrandWatermark } from './OOHBrand';
 
 interface LandingHubProps {
-  onSelectPortal: (portal: 'advantage' | 'databoss' | 'vas') => void;
+  onSelectPortal: (portal: 'advantage' | 'databoss' | 'vas' | 'field') => void;
+  onOpenMobileLauncher?: () => void;
   sites: OOHSite[];
   storedVendorsCount: number;
   storedCategoriesCount: number;
@@ -21,6 +26,7 @@ interface LandingHubProps {
 
 export const LandingHub: React.FC<LandingHubProps> = ({
   onSelectPortal,
+  onOpenMobileLauncher,
   sites,
   storedVendorsCount,
   storedCategoriesCount,
@@ -264,6 +270,73 @@ export const LandingHub: React.FC<LandingHubProps> = ({
             <button className="px-5 py-2.5 rounded-xl text-xs font-bold bg-gradient-to-r from-[#F59E0B] to-[#F97316] hover:brightness-110 text-white shadow-md shadow-[#F59E0B]/25 flex items-center gap-2 transition-all">
               <span>Launch VAS-OOH</span>
               <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Field Operations Mobile PWA Companion Card */}
+      <div className="mt-8 rounded-3xl bg-gradient-to-r from-emerald-500/10 via-[#0DCAF0]/10 to-[#AF1763]/10 dark:from-[#132220] dark:via-[#151D29] dark:to-[#211624] border border-emerald-500/30 p-6 sm:p-7 max-w-7xl mx-auto w-full relative z-10 shadow-lg">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+          <div className="flex items-start gap-4">
+            <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-emerald-500 to-[#0aa2c0] text-white flex items-center justify-center shadow-lg shadow-emerald-500/25 shrink-0">
+              <Smartphone className="w-7 h-7" />
+            </div>
+
+            <div className="space-y-1.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30">
+                  Mobile PWA • Shared Database
+                </span>
+                <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                  Android &amp; iOS Home-Screen Installable
+                </span>
+              </div>
+
+              <h3 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white">
+                SiteSync Field Ops — On-Location Site Capture App
+              </h3>
+
+              <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 max-w-3xl leading-relaxed">
+                Built for field operations executives visiting hoarding sites: snap live rear-camera photos with optional geo-timestamp watermarks, auto-capture high-accuracy GPS coordinates, reverse-geocode street &amp; PIN, read compass facing, and sync directly into this portal&apos;s database — back-office can fill or update commercial rates anytime.
+              </p>
+
+              <div className="flex flex-wrap items-center gap-4 pt-1 text-xs font-semibold text-slate-700 dark:text-slate-300">
+                <span className="inline-flex items-center gap-1.5">
+                  <Camera className="w-3.5 h-3.5 text-emerald-500" />
+                  Direct Camera &amp; Geo-Stamp
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <MapPin className="w-3.5 h-3.5 text-[#0DCAF0]" />
+                  Auto GPS, Street &amp; PIN
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-[#AF1763] dark:text-[#f472b6]" />
+                  Offline Queue + Instant Portal Sync
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 shrink-0">
+            {onOpenMobileLauncher && (
+              <button
+                type="button"
+                onClick={onOpenMobileLauncher}
+                className="px-4 py-3 rounded-2xl text-xs font-bold bg-white dark:bg-[#191C24] text-slate-800 dark:text-white border border-slate-200 dark:border-[#2C2E33] hover:border-emerald-500 flex items-center justify-center gap-2 shadow-xs transition-all cursor-pointer"
+              >
+                <QrCode className="w-4 h-4 text-emerald-500" />
+                <span>Open on Phone (QR &amp; Link)</span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={() => onSelectPortal('field')}
+              className="px-5 py-3 rounded-2xl text-xs font-extrabold bg-gradient-to-r from-emerald-600 to-[#0aa2c0] hover:brightness-110 text-white shadow-lg shadow-emerald-600/25 flex items-center justify-center gap-2 transition-all cursor-pointer"
+            >
+              <span>Launch Field Ops App</span>
+              <ArrowRight className="w-4 h-4" />
             </button>
           </div>
         </div>

@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="192" height="192" viewBox="0 0 192 192">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0F1117"/>
+      <stop offset="100%" stop-color="#191C24"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#10B981"/>
+      <stop offset="50%" stop-color="#0DCAF0"/>
+      <stop offset="100%" stop-color="#AF1763"/>
+    </linearGradient>
+  </defs>
+  <rect width="192" height="192" rx="42" fill="url(#bg)"/>
+  <rect x="8" y="8" width="176" height="176" rx="36" fill="none" stroke="url(#accent)" stroke-width="4" opacity="0.7"/>
+  <!-- Billboard Frame -->
+  <rect x="34" y="38" width="124" height="76" rx="12" fill="none" stroke="url(#accent)" stroke-width="10"/>
+  <!-- Support Pole -->
+  <path d="M96 114v34M68 148h56" stroke="#E2E8F0" stroke-width="10" stroke-linecap="round"/>
+  <!-- Camera Lens + GPS Pin inside Billboard -->
+  <circle cx="96" cy="76" r="18" fill="none" stroke="#10B981" stroke-width="7"/>
+  <circle cx="96" cy="76" r="6" fill="#0DCAF0"/>
+  <circle cx="136" cy="54" r="5" fill="#AF1763"/>
+</svg>

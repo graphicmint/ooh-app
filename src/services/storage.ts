@@ -154,15 +154,37 @@ class StorageService {
   }
 
   async saveSite(site: OOHSite): Promise<OOHSite> {
-    // If site with this UID already exists locally or in API, merge them using consolidateSitesByUid
-    // to preserve all past campaigns, creatives, and categories under a single unified record.
+    // If site with this UID already exists locally or in API, apply incoming updates
+    // while preserving past campaign_history under a single unified record.
     const existing = await this.getSiteByUid(site.uid);
     let finalSite = site;
     if (existing) {
-      const mergedList = consolidateSitesByUid([existing, site]);
-      if (mergedList.length > 0) {
-        finalSite = mergedList[0];
+      const preservedHistory = site.campaign_history
+        ? [...site.campaign_history]
+        : [...(existing.campaign_history || [])];
+
+      if (
+        site.client_current_brand &&
+        !preservedHistory.some(
+          (c) => c.client_name.toLowerCase().trim() === site.client_current_brand?.toLowerCase().trim()
+        )
+      ) {
+        preservedHistory.unshift({
+          id: 'camp-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+          client_name: site.client_current_brand.trim(),
+          client_category: site.client_category || existing.client_category || 'General',
+          campaign_name: site.notes?.slice(0, 40) || 'Campaign Booking',
+          photographs: site.photographs || [],
+          created_at: new Date().toISOString(),
+          is_active: site.status === 'Booked',
+        });
       }
+
+      finalSite = {
+        ...existing,
+        ...site,
+        campaign_history: preservedHistory,
+      };
     }
 
     const siteToSave: OOHSite = {

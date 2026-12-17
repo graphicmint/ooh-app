@@ -8,6 +8,8 @@ import { Navbar } from './components/Navbar';
 import { LandingHub } from './components/LandingHub';
 import { DataBossStudio } from './components/DataBossStudio';
 import { VasPortalView } from './components/VasPortalView';
+import { FieldOpsMobileApp } from './components/FieldOpsMobileApp';
+import { MobileLauncherModal } from './components/MobileLauncherModal';
 import { LoginPage } from './components/LoginPage';
 import { StatsBar } from './components/StatsBar';
 import { FilterToolbar, type ViewMode } from './components/FilterToolbar';
@@ -30,23 +32,52 @@ import {
   Inbox,
 } from 'lucide-react';
 
+function detectInitialFieldMode(): boolean {
+  if (typeof window === 'undefined') return false;
+  const path = window.location.pathname.toLowerCase();
+  const params = new URLSearchParams(window.location.search);
+  const isStandalone =
+    window.matchMedia('(display-mode: standalone)').matches ||
+    (window.navigator as any).standalone === true;
+  return (
+    path === '/field' ||
+    path.startsWith('/field/') ||
+    params.get('mode') === 'field' ||
+    isStandalone
+  );
+}
+
 export function App() {
   const [sites, setSites] = useState<OOHSite[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [isMobileLauncherOpen, setIsMobileLauncherOpen] = useState(false);
 
-  // Always start on the Login Page on initial load
+  const initialIsField = useMemo(() => detectInitialFieldMode(), []);
+
+  // Active Portal State ('landing' | 'advantage' | 'databoss' | 'vas' | 'field')
+  const [activePortal, setActivePortal] = useState<
+    'landing' | 'advantage' | 'databoss' | 'vas' | 'field'
+  >(() => (initialIsField ? 'field' : 'landing'));
+
+  // On desktop portal start on Login Page; on Field Ops Mobile PWA restore saved session if available
   const [currentUser, setCurrentUser] = useState<AuthUser | null>(() => {
+    if (detectInitialFieldMode()) {
+      return authService.getStoredSession();
+    }
     authService.clearSession();
     return null;
   });
 
-  // Active Portal State ('landing' | 'advantage' | 'databoss' | 'vas')
-  const [activePortal, setActivePortal] = useState<'landing' | 'advantage' | 'databoss' | 'vas'>('landing');
-
-  const handleSelectPortal = (portal: 'landing' | 'advantage' | 'databoss' | 'vas') => {
+  const handleSelectPortal = (
+    portal: 'landing' | 'advantage' | 'databoss' | 'vas' | 'field'
+  ) => {
     setActivePortal(portal);
     if (typeof window !== 'undefined') {
       localStorage.setItem('blitzdeck_active_portal', portal);
+      const nextUrl = portal === 'field' ? '/field' : '/';
+      if (window.location.pathname !== nextUrl) {
+        window.history.replaceState(null, '', nextUrl);
+      }
     }
   };
 
@@ -435,13 +466,43 @@ export function App() {
       <div className={isDark ? 'dark' : ''}>
         <LoginPage
           isDark={isDark}
+          isFieldMode={activePortal === 'field'}
           onLoginSuccess={(user) => {
             setCurrentUser(user);
             addToast(
               `Welcome, ${user.name}!`,
-              `Authenticated into BlitzDeck & SiteSync Portal as ${user.email}`,
+              activePortal === 'field'
+                ? 'Signed into SiteSync Field Ops Mobile App'
+                : `Authenticated into BlitzDeck & SiteSync Portal as ${user.email}`,
               'success'
             );
+          }}
+        />
+        <ToastContainer toasts={toasts} onDismiss={removeToast} />
+      </div>
+    );
+  }
+
+  // Full-Screen Mobile App Experience when in Field Operations mode
+  if (activePortal === 'field') {
+    return (
+      <div className={isDark ? 'dark' : ''}>
+        <FieldOpsMobileApp
+          sites={sites}
+          storedCategories={availableClientCategories}
+          storedVendors={availableVendors}
+          user={currentUser}
+          isDark={isDark}
+          onToggleDark={() => setIsDark((prev) => !prev)}
+          onSwitchToDesktopPortal={(target = 'landing') =>
+            handleSelectPortal(target)
+          }
+          onSiteSaved={loadSitesAndMasters}
+          onShowToast={addToast}
+          onLogout={() => {
+            authService.clearSession();
+            setCurrentUser(null);
+            addToast('Signed Out', 'You have been safely signed out.', 'info');
           }}
         />
         <ToastContainer toasts={toasts} onDismiss={removeToast} />
@@ -455,6 +516,7 @@ export function App() {
       <Navbar
         currentPortal={activePortal}
         onSelectPortal={handleSelectPortal}
+        onOpenMobileLauncher={() => setIsMobileLauncherOpen(true)}
         onAddSite={handleOpenAddSite}
         onAddCampaign={() => handleOpenAddCampaign()}
         onExportExcel={handleQuickExcelExport}
@@ -476,6 +538,7 @@ export function App() {
       {activePortal === 'landing' ? (
         <LandingHub
           onSelectPortal={handleSelectPortal}
+          onOpenMobileLauncher={() => setIsMobileLauncherOpen(true)}
           sites={sites}
           storedVendorsCount={storedVendors.length}
           storedCategoriesCount={storedCategories.length}
@@ -728,6 +791,12 @@ export function App() {
         selectedSites={selectedSitesList}
         filteredSites={filteredSites}
         onShowToast={addToast}
+      />
+
+      <MobileLauncherModal
+        isOpen={isMobileLauncherOpen}
+        onClose={() => setIsMobileLauncherOpen(false)}
+        onOpenFieldModeHere={() => handleSelectPortal('field')}
       />
 
       {/* Toasts */}

@@ -1,0 +1,40 @@
+{
+  "name": "SiteSync Field Ops — OOH Site Capture",
+  "short_name": "Field Ops",
+  "description": "Mobile field operations app to capture OOH hoarding photos, live GPS coordinates, facing direction, and physical specs directly into the BlitzDeck & SiteSync database.",
+  "start_url": "/field",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0F1117",
+  "theme_color": "#10B981",
+  "categories": ["business", "productivity", "utilities"],
+  "icons": [
+    {
+      "src": "/icons/field-icon-192.svg",
+      "sizes": "192x192",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icons/field-icon-512.svg",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Capture New OOH Site",
+      "short_name": "New Site",
+      "description": "Snap site photos & auto-capture GPS location",
+      "url": "/field?tab=capture"
+    },
+    {
+      "name": "Nearby & Existing Sites",
+      "short_name": "Nearby Sites",
+      "description": "Update photos or coordinates for nearby sites",
+      "url": "/field?tab=nearby"
+    }
+  ]
+}

@@ -13,6 +13,8 @@ import {
   Zap,
   RefreshCw,
   Activity,
+  Smartphone,
+  QrCode,
 } from 'lucide-react';
 import { AuthUser } from '../types/auth';
 import {
@@ -23,8 +25,9 @@ import {
 } from './OOHBrand';
 
 interface NavbarProps {
-  currentPortal: 'landing' | 'advantage' | 'databoss' | 'vas';
-  onSelectPortal: (portal: 'landing' | 'advantage' | 'databoss' | 'vas') => void;
+  currentPortal: 'landing' | 'advantage' | 'databoss' | 'vas' | 'field';
+  onSelectPortal: (portal: 'landing' | 'advantage' | 'databoss' | 'vas' | 'field') => void;
+  onOpenMobileLauncher?: () => void;
   onAddSite: () => void;
   onAddCampaign?: () => void;
   onExportExcel: () => void;
@@ -41,6 +44,7 @@ interface NavbarProps {
 export const Navbar: React.FC<NavbarProps> = ({
   currentPortal,
   onSelectPortal,
+  onOpenMobileLauncher,
   onAddSite,
   onAddCampaign,
   onExportExcel,
@@ -135,38 +139,43 @@ export const Navbar: React.FC<NavbarProps> = ({
               <Activity className="w-3.5 h-3.5" />
               <span>VAS-OOH</span>
             </button>
+
+            <button
+              onClick={() => onSelectPortal('field')}
+              className="px-3 py-1.5 rounded-xl flex items-center gap-1.5 transition-all text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/15"
+              title="Open Mobile Field Operations Capture App"
+            >
+              <Smartphone className="w-3.5 h-3.5" />
+              <span>Field Ops</span>
+            </button>
           </div>
 
           {/* Action Toolbar */}
           <div className="flex items-center gap-2 sm:gap-2.5">
             {/* Quick Switcher for Mobile */}
-            <div className="flex lg:hidden items-center">
-              {currentPortal === 'landing' ? (
-                <button
-                  onClick={() => onSelectPortal('advantage')}
-                  className="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-[#AF1763] text-white flex items-center gap-1"
-                >
-                  <span>BlitzDeck</span>
-                  <ArrowRight className="w-3 h-3" />
-                </button>
-              ) : currentPortal === 'advantage' ? (
-                <button
-                  onClick={() => onSelectPortal('databoss')}
-                  className="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-[#0DCAF0] text-[#0F1117] flex items-center gap-1"
-                >
-                  <span>SiteSync</span>
-                  <ArrowRight className="w-3 h-3" />
-                </button>
-              ) : (
-                <button
-                  onClick={() => onSelectPortal('advantage')}
-                  className="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-[#AF1763] text-white flex items-center gap-1"
-                >
-                  <span>BlitzDeck</span>
-                  <ArrowRight className="w-3 h-3" />
-                </button>
-              )}
+            <div className="flex lg:hidden items-center gap-1.5">
+              <button
+                onClick={() => onSelectPortal('field')}
+                className="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 text-white flex items-center gap-1 shadow-xs"
+                title="Switch to Field Ops Camera & GPS App"
+              >
+                <Smartphone className="w-3.5 h-3.5" />
+                <span>Field App</span>
+              </button>
             </div>
+
+            {/* Desktop Phone QR & Link Launcher */}
+            {onOpenMobileLauncher && (
+              <button
+                type="button"
+                onClick={onOpenMobileLauncher}
+                title="Open Field Ops Mobile App on Phone (QR & Link)"
+                className="hidden sm:flex p-2 sm:px-3 sm:py-2 rounded-xl text-xs font-bold text-emerald-700 dark:text-emerald-400 bg-emerald-500/10 hover:bg-emerald-500/20 transition-colors items-center gap-1.5 border border-emerald-500/30 cursor-pointer"
+              >
+                <QrCode className="w-3.5 h-3.5" />
+                <span className="hidden xl:inline">Mobile App</span>
+              </button>
+            )}
 
             {/* Portal Hub Return Button */}
             {currentPortal !== 'landing' && (

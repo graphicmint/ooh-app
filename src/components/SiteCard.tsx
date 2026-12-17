@@ -339,9 +339,20 @@ export const SiteCard: React.FC<SiteCardProps> = ({
             <span className="text-[10px] font-medium text-slate-400 block uppercase">
               Rate / Month
             </span>
-            <span className="text-base font-extrabold text-slate-900 dark:text-white tracking-tight">
-              {formatINR(site.rate_per_month)}
-            </span>
+            {site.rate_per_month > 0 ? (
+              <span className="text-base font-extrabold text-slate-900 dark:text-white tracking-tight">
+                {formatINR(site.rate_per_month)}
+              </span>
+            ) : (
+              <button
+                type="button"
+                onClick={() => onEditSite(site)}
+                className="mt-0.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-xs font-bold bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30 hover:bg-amber-500/25 transition-colors"
+                title="Site captured from Field Ops — click to fill commercial rate & remaining details"
+              >
+                <span>Rate TBD • Fill Details</span>
+              </button>
+            )}
           </div>
 
           <div className="flex items-center gap-1">
