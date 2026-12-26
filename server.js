@@ -3,6 +3,7 @@ import cors from 'cors';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
+import { spawn } from 'child_process';
 import { fileURLToPath } from 'url';
 import { createClient } from '@supabase/supabase-js';
 
@@ -23,6 +24,149 @@ const supabase = useSupabase
 let storageBucketReady = false;
 
 app.use(cors());
+
+// Embedded OOH VisionLab Python/FastAPI backend + /visionlab-api reverse proxy
+// Mounted before express.json/urlencoded so multipart/form-data uploads stream intact.
+const VISIONLAB_PORT = Number(process.env.VISIONLAB_PORT || 8001);
+const VISIONLAB_BACKEND_DIR = path.join(__dirname, 'visionlab-backend');
+const EXPLICIT_VISIONLAB_URL = (
+  process.env.VISIONLAB_API_URL ||
+  process.env.VAS_OOH_URL ||
+  process.env.VITE_VAS_OOH_URL ||
+  ''
+)
+  .trim()
+  .replace(/\/+$/, '');
+
+const USE_EMBEDDED_VISIONLAB =
+  !EXPLICIT_VISIONLAB_URL && fs.existsSync(path.join(VISIONLAB_BACKEND_DIR, 'main.py'));
+
+const VISIONLAB_UPSTREAM_URL =
+  EXPLICIT_VISIONLAB_URL || `http://127.0.0.1:${VISIONLAB_PORT}`;
+
+function resolveVisionLabPython() {
+  const candidates = [
+    process.env.VISIONLAB_PYTHON,
+    path.join(VISIONLAB_BACKEND_DIR, '.venv', 'bin', 'python'),
+    path.join(VISIONLAB_BACKEND_DIR, 'venv', 'bin', 'python'),
+    '/opt/visionlab-venv/bin/python',
+    process.platform === 'win32' ? 'python' : 'python3',
+  ].filter(Boolean);
+
+  for (const bin of candidates) {
+    if (bin.includes(path.sep) || bin.includes('/')) {
+      if (fs.existsSync(bin)) return bin;
+    } else {
+      return bin;
+    }
+  }
+  return 'python3';
+}
+
+let visionlabProc = null;
+let visionlabShuttingDown = false;
+let visionlabRestartCount = 0;
+
+function startEmbeddedVisionLab() {
+  if (!USE_EMBEDDED_VISIONLAB || visionlabShuttingDown) return;
+  const pythonBin = resolveVisionLabPython();
+  console.log(
+    `[visionlab] Starting embedded FastAPI engine on 127.0.0.1:${VISIONLAB_PORT} using ${pythonBin}`
+  );
+
+  visionlabProc = spawn(
+    pythonBin,
+    ['-m', 'uvicorn', 'main:app', '--host', '127.0.0.1', '--port', String(VISIONLAB_PORT)],
+    {
+      cwd: VISIONLAB_BACKEND_DIR,
+      env: { ...process.env, PYTHONUNBUFFERED: '1' },
+      stdio: ['ignore', 'pipe', 'pipe'],
+    }
+  );
+
+  visionlabProc.stdout?.on('data', (d) => {
+    process.stdout.write(`[visionlab] ${d}`);
+  });
+  visionlabProc.stderr?.on('data', (d) => {
+    process.stderr.write(`[visionlab] ${d}`);
+  });
+
+  visionlabProc.on('error', (err) => {
+    console.error('[visionlab] Failed to spawn Python backend:', err.message);
+  });
+
+  visionlabProc.on('exit', (code, signal) => {
+    visionlabProc = null;
+    if (visionlabShuttingDown) return;
+    console.warn(`[visionlab] Backend exited (code=${code}, signal=${signal})`);
+    if (visionlabRestartCount < 5) {
+      visionlabRestartCount += 1;
+      setTimeout(startEmbeddedVisionLab, 3000);
+    } else {
+      console.error('[visionlab] Max restart attempts reached; not restarting.');
+    }
+  });
+}
+
+function stopEmbeddedVisionLab() {
+  visionlabShuttingDown = true;
+  if (visionlabProc && !visionlabProc.killed) {
+    visionlabProc.kill('SIGTERM');
+  }
+}
+
+if (USE_EMBEDDED_VISIONLAB) {
+  startEmbeddedVisionLab();
+  process.on('SIGINT', () => {
+    stopEmbeddedVisionLab();
+    process.exit(0);
+  });
+  process.on('SIGTERM', () => {
+    stopEmbeddedVisionLab();
+    process.exit(0);
+  });
+  process.on('exit', stopEmbeddedVisionLab);
+}
+
+app.use('/visionlab-api', async (req, res) => {
+  const targetUrl = `${VISIONLAB_UPSTREAM_URL}/api${req.url}`;
+  try {
+    const headers = {};
+    if (req.headers['content-type']) headers['content-type'] = req.headers['content-type'];
+    if (req.headers['accept']) headers['accept'] = req.headers['accept'];
+
+    let body;
+    if (req.method !== 'GET' && req.method !== 'HEAD') {
+      const chunks = [];
+      for await (const chunk of req) {
+        chunks.push(typeof chunk === 'string' ? Buffer.from(chunk) : chunk);
+      }
+      body = Buffer.concat(chunks);
+    }
+
+    const upstreamRes = await fetch(targetUrl, {
+      method: req.method,
+      headers,
+      body,
+      signal: AbortSignal.timeout(120000),
+    });
+
+    res.status(upstreamRes.status);
+    const contentType = upstreamRes.headers.get('content-type');
+    if (contentType) res.setHeader('Content-Type', contentType);
+    const contentDisposition = upstreamRes.headers.get('content-disposition');
+    if (contentDisposition) res.setHeader('Content-Disposition', contentDisposition);
+
+    const arrayBuffer = await upstreamRes.arrayBuffer();
+    res.send(Buffer.from(arrayBuffer));
+  } catch (err) {
+    console.error(`VisionLab proxy error (${req.method} ${targetUrl}):`, err?.message || err);
+    res.status(502).json({
+      detail: `OOH VisionLab backend at ${VISIONLAB_UPSTREAM_URL} is starting up or unreachable. Please retry in a few seconds.`,
+    });
+  }
+});
+
 app.use(express.json({ limit: '50mb' }));
 app.use(express.urlencoded({ extended: true, limit: '50mb' }));
 
@@ -529,15 +673,6 @@ app.get('/api/health', (req, res) => {
 
 // Runtime public portal config (so Render env vars work without requiring a frontend rebuild)
 app.get('/api/config', (req, res) => {
-  const defaultCloudVasUrl =
-    process.env.RENDER || process.env.NODE_ENV === 'production'
-      ? 'https://ooh-vas-portal.onrender.com'
-      : '';
-  const vasOohUrl = (
-    process.env.VAS_OOH_URL ||
-    process.env.VITE_VAS_OOH_URL ||
-    defaultCloudVasUrl
-  ).trim();
   // Detect local Wi-Fi / LAN IPv4 so desktop localhost can generate a phone-reachable /field URL
   let lanIp = '';
   try {
@@ -556,7 +691,8 @@ app.get('/api/config', (req, res) => {
   }
 
   res.json({
-    vasOohUrl,
+    visionlabEmbedded: USE_EMBEDDED_VISIONLAB,
+    visionlabApiBase: '/visionlab-api',
     lanIp,
     port: Number(PORT),
   });
@@ -855,7 +991,11 @@ app.get('/api/stats', async (req, res) => {
 // Catch-all route to serve SPA frontend
 if (fs.existsSync(DIST_DIR)) {
   app.use((req, res, next) => {
-    if (req.method === 'GET' && !req.path.startsWith('/api')) {
+    if (
+      req.method === 'GET' &&
+      !req.path.startsWith('/api') &&
+      !req.path.startsWith('/visionlab-api')
+    ) {
       res.sendFile(path.join(DIST_DIR, 'index.html'));
     } else {
       next();
@@ -865,6 +1005,6 @@ if (fs.existsSync(DIST_DIR)) {
 
 app.listen(PORT, () => {
   console.log(
-    `BlitzDeck & SiteSync OOH Server running on http://localhost:${PORT} (persistence: ${useSupabase ? `supabase + bucket "${SUPABASE_STORAGE_BUCKET}"` : 'local-file'})`
+    `BlitzDeck, SiteSync & OOH VisionLab Server running on http://localhost:${PORT} (persistence: ${useSupabase ? `supabase + bucket "${SUPABASE_STORAGE_BUCKET}"` : 'local-file'}, visionlab proxy: ${VISIONLAB_UPSTREAM_URL})`
   );
 });

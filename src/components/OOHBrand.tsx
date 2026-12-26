@@ -178,9 +178,9 @@ export const OOHDataBossLogo: React.FC<{
 };
 
 /**
- * Branded Logo Lockup for "VAS-OOH" (Visual Attention & Creative Pre-Testing Studio)
+ * Branded Logo Lockup for "OOH VisionLab" (Visual Attention & Creative Pre-Testing Studio)
  */
-export const OOHVasLogo: React.FC<{
+export const OOHVisionLabLogo: React.FC<{
   className?: string;
   isDark?: boolean;
   withTagline?: boolean;
@@ -198,10 +198,10 @@ export const OOHVasLogo: React.FC<{
       <div>
         <div className="flex items-center gap-1.5 sm:gap-2">
           <span className="font-extrabold text-base sm:text-xl tracking-tight text-slate-900 dark:text-white">
-            VAS
+            OOH
           </span>
-          <span className="font-black text-base sm:text-xl tracking-tight text-[#F59E0B] -ml-1.5">
-            -OOH
+          <span className="font-black text-base sm:text-xl tracking-tight text-[#F59E0B]">
+            VISIONLAB
           </span>
           <span className="hidden sm:inline-block px-2 py-0.5 rounded text-[10px] font-bold tracking-wider uppercase bg-[#F59E0B]/10 text-[#d97706] dark:bg-[#F59E0B]/15 dark:text-[#fbbf24] border border-[#F59E0B]/30">
             Visual Attention AI
@@ -210,13 +210,15 @@ export const OOHVasLogo: React.FC<{
 
         {withTagline && (
           <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium tracking-wide">
-            OOH VisionLab — Visual Saliency & Creative Pre-Testing Studio
+            Visual Saliency Telemetry &amp; Creative Pre-Testing Studio
           </p>
         )}
       </div>
     </div>
   );
 };
+
+export const OOHVasLogo = OOHVisionLabLogo;
 
 /**
  * Subtle Background Pattern Watermark

@@ -43,3 +43,39 @@
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
 }
+
+/* OOH VisionLab studio grid background */
+.bg-tech-grid {
+  background-color: #06080d;
+  background-image:
+    radial-gradient(circle at 15% 15%, rgba(56, 189, 248, 0.08), transparent 35%),
+    radial-gradient(circle at 85% 10%, rgba(245, 158, 11, 0.08), transparent 35%),
+    radial-gradient(#1e293b 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 24px 24px;
+}
+
+/* Print styles for OOH VisionLab Pitch Report PDF */
+@media print {
+  body {
+    background: #ffffff !important;
+    color: #18181b !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+  .print-only-container {
+    position: static !important;
+    inset: auto !important;
+    background: #ffffff !important;
+    padding: 0 !important;
+    overflow: visible !important;
+  }
+  .print-sheet {
+    box-shadow: none !important;
+    border: none !important;
+    max-width: 100% !important;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+}
