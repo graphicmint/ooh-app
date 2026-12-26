@@ -12,7 +12,7 @@ export default defineConfig({
         target:
           process.env.VISIONLAB_API_URL ||
           process.env.VAS_OOH_URL ||
-          'http://127.0.0.1:8000',
+          `http://127.0.0.1:${process.env.VISIONLAB_PORT || 8001}`,
         changeOrigin: true,
         rewrite: (path) => path.replace(/^\/visionlab-api/, '/api'),
       },

@@ -35,3 +35,11 @@ install_mode
 supercloud-16x16.ico
 .env
 
+# Python / VisionLab backend
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+visionlab-backend/.env
+visionlab-backend/scenes/
+
