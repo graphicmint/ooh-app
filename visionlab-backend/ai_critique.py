@@ -198,7 +198,7 @@ def run_gemini_audit(
 
         pool = ThreadPoolExecutor(max_workers=1)
         try:
-            interaction = pool.submit(_call_gemini).result(timeout=18.0)
+            interaction = pool.submit(_call_gemini).result(timeout=45.0)
         finally:
             pool.shutdown(wait=False, cancel_futures=True)
 
