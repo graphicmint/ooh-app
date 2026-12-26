@@ -16,7 +16,7 @@ import {
 import { SubtleBrandWatermark } from './OOHBrand';
 
 interface LandingHubProps {
-  onSelectPortal: (portal: 'advantage' | 'databoss' | 'vas' | 'field') => void;
+  onSelectPortal: (portal: 'advantage' | 'databoss' | 'visionlab' | 'field') => void;
   onOpenMobileLauncher?: () => void;
   sites: OOHSite[];
   storedVendorsCount: number;
@@ -61,7 +61,7 @@ export const LandingHub: React.FC<LandingHubProps> = ({
           Choose between{' '}
           <strong className="text-[#AF1763] dark:text-[#e84c96] font-semibold">BlitzDeck</strong> for media planning, OOH analytics &amp; client pitch retrieval,{' '}
           <strong className="text-[#0DCAF0] font-semibold">SiteSync</strong> for inventory input, bulk spreadsheet upload &amp; database management, or{' '}
-          <strong className="text-[#F59E0B] font-semibold">VAS-OOH</strong> for visual attention saliency &amp; AI creative pre-testing.
+          <strong className="text-[#F59E0B] font-semibold">OOH VisionLab</strong> for visual attention saliency &amp; AI creative pre-testing.
         </p>
       </div>
 
@@ -205,9 +205,9 @@ export const LandingHub: React.FC<LandingHubProps> = ({
           </div>
         </div>
 
-        {/* Portal 3: VAS-OOH */}
+        {/* Portal 3: OOH VisionLab */}
         <div
-          onClick={() => onSelectPortal('vas')}
+          onClick={() => onSelectPortal('visionlab')}
           className="group relative flex flex-col justify-between rounded-3xl p-8 sm:p-9 bg-white dark:bg-[#191C24] border border-slate-200 dark:border-[#2C2E33] hover:border-[#F59E0B] dark:hover:border-[#F59E0B] shadow-xl hover:shadow-2xl hover:shadow-[#F59E0B]/15 transition-all duration-300 cursor-pointer overflow-hidden transform hover:-translate-y-1"
         >
           <div className="absolute -top-24 -right-24 w-64 h-64 bg-gradient-to-br from-[#F59E0B]/20 via-[#F97316]/10 to-transparent rounded-full blur-3xl pointer-events-none group-hover:scale-125 transition-transform" />
@@ -230,7 +230,7 @@ export const LandingHub: React.FC<LandingHubProps> = ({
                 Visual Saliency &amp; Creative Pre-Testing
               </div>
               <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white group-hover:text-[#F59E0B] transition-colors flex items-center gap-2">
-                <span>VAS-OOH</span>
+                <span>OOH VisionLab</span>
               </h2>
             </div>
 
@@ -240,7 +240,7 @@ export const LandingHub: React.FC<LandingHubProps> = ({
 
             <div className="mt-4 inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-[#0F1117] border border-slate-200 dark:border-[#2C2E33] text-xs text-slate-600 dark:text-slate-300">
               <Sparkles className="w-3.5 h-3.5 text-[#F59E0B]" />
-              <span className="font-semibold">OOH VisionLab Saliency &amp; AI Audit Engine</span>
+              <span className="font-semibold">VAS-OOH Saliency &amp; AI Audit Engine</span>
             </div>
 
             <div className="mt-6 pt-6 border-t border-slate-100 dark:border-[#2C2E33] space-y-3">
@@ -268,7 +268,7 @@ export const LandingHub: React.FC<LandingHubProps> = ({
               Open OOH VisionLab Studio
             </span>
             <button className="px-5 py-2.5 rounded-xl text-xs font-bold bg-gradient-to-r from-[#F59E0B] to-[#F97316] hover:brightness-110 text-white shadow-md shadow-[#F59E0B]/25 flex items-center gap-2 transition-all">
-              <span>Launch VAS-OOH</span>
+              <span>Launch VisionLab</span>
               <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
             </button>
           </div>

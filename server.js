@@ -23,6 +23,59 @@ const supabase = useSupabase
 let storageBucketReady = false;
 
 app.use(cors());
+
+// Reverse proxy for integrated OOH VisionLab portal (/visionlab-api/* -> <upstream>/api/*)
+// Mounted before express.json/urlencoded so multipart/form-data uploads stream intact.
+const VISIONLAB_UPSTREAM_URL = (
+  process.env.VISIONLAB_API_URL ||
+  process.env.VAS_OOH_URL ||
+  process.env.VITE_VAS_OOH_URL ||
+  (process.env.RENDER || process.env.NODE_ENV === 'production'
+    ? 'https://ooh-vas-portal.onrender.com'
+    : 'http://127.0.0.1:8000')
+)
+  .trim()
+  .replace(/\/+$/, '');
+
+app.use('/visionlab-api', async (req, res) => {
+  const targetUrl = `${VISIONLAB_UPSTREAM_URL}/api${req.url}`;
+  try {
+    const headers = {};
+    if (req.headers['content-type']) headers['content-type'] = req.headers['content-type'];
+    if (req.headers['accept']) headers['accept'] = req.headers['accept'];
+
+    let body;
+    if (req.method !== 'GET' && req.method !== 'HEAD') {
+      const chunks = [];
+      for await (const chunk of req) {
+        chunks.push(typeof chunk === 'string' ? Buffer.from(chunk) : chunk);
+      }
+      body = Buffer.concat(chunks);
+    }
+
+    const upstreamRes = await fetch(targetUrl, {
+      method: req.method,
+      headers,
+      body,
+      signal: AbortSignal.timeout(120000),
+    });
+
+    res.status(upstreamRes.status);
+    const contentType = upstreamRes.headers.get('content-type');
+    if (contentType) res.setHeader('Content-Type', contentType);
+    const contentDisposition = upstreamRes.headers.get('content-disposition');
+    if (contentDisposition) res.setHeader('Content-Disposition', contentDisposition);
+
+    const arrayBuffer = await upstreamRes.arrayBuffer();
+    res.send(Buffer.from(arrayBuffer));
+  } catch (err) {
+    console.error(`VisionLab proxy error (${req.method} ${targetUrl}):`, err?.message || err);
+    res.status(502).json({
+      detail: `OOH VisionLab backend at ${VISIONLAB_UPSTREAM_URL} is waking up or unreachable. Please retry in a few seconds.`,
+    });
+  }
+});
+
 app.use(express.json({ limit: '50mb' }));
 app.use(express.urlencoded({ extended: true, limit: '50mb' }));
 
@@ -855,7 +908,11 @@ app.get('/api/stats', async (req, res) => {
 // Catch-all route to serve SPA frontend
 if (fs.existsSync(DIST_DIR)) {
   app.use((req, res, next) => {
-    if (req.method === 'GET' && !req.path.startsWith('/api')) {
+    if (
+      req.method === 'GET' &&
+      !req.path.startsWith('/api') &&
+      !req.path.startsWith('/visionlab-api')
+    ) {
       res.sendFile(path.join(DIST_DIR, 'index.html'));
     } else {
       next();
@@ -865,6 +922,6 @@ if (fs.existsSync(DIST_DIR)) {
 
 app.listen(PORT, () => {
   console.log(
-    `BlitzDeck & SiteSync OOH Server running on http://localhost:${PORT} (persistence: ${useSupabase ? `supabase + bucket "${SUPABASE_STORAGE_BUCKET}"` : 'local-file'})`
+    `BlitzDeck, SiteSync & OOH VisionLab Server running on http://localhost:${PORT} (persistence: ${useSupabase ? `supabase + bucket "${SUPABASE_STORAGE_BUCKET}"` : 'local-file'}, visionlab proxy: ${VISIONLAB_UPSTREAM_URL})`
   );
 });

@@ -20,13 +20,13 @@ import { AuthUser } from '../types/auth';
 import {
   OOHAdvantageLogo,
   OOHDataBossLogo,
-  OOHVasLogo,
+  OOHVisionLabLogo,
   OOHLogo,
 } from './OOHBrand';
 
 interface NavbarProps {
-  currentPortal: 'landing' | 'advantage' | 'databoss' | 'vas' | 'field';
-  onSelectPortal: (portal: 'landing' | 'advantage' | 'databoss' | 'vas' | 'field') => void;
+  currentPortal: 'landing' | 'advantage' | 'databoss' | 'visionlab' | 'field';
+  onSelectPortal: (portal: 'landing' | 'advantage' | 'databoss' | 'visionlab' | 'field') => void;
   onOpenMobileLauncher?: () => void;
   onAddSite: () => void;
   onAddCampaign?: () => void;
@@ -58,7 +58,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   onLogout,
 }) => {
   return (
-    <header className="sticky top-0 z-40 bg-white/95 dark:bg-[#191C24]/95 backdrop-blur-md border-b border-slate-200 dark:border-[#2C2E33] transition-colors shadow-sm">
+    <header className="no-print sticky top-0 z-40 bg-white/95 dark:bg-[#191C24]/95 backdrop-blur-md border-b border-slate-200 dark:border-[#2C2E33] transition-colors shadow-sm">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between h-16 sm:h-20 gap-4">
           {/* Logo & Portal Branding */}
@@ -72,8 +72,8 @@ export const Navbar: React.FC<NavbarProps> = ({
                 <OOHAdvantageLogo isDark={isDark} />
               ) : currentPortal === 'databoss' ? (
                 <OOHDataBossLogo isDark={isDark} />
-              ) : currentPortal === 'vas' ? (
-                <OOHVasLogo isDark={isDark} />
+              ) : currentPortal === 'visionlab' ? (
+                <OOHVisionLabLogo isDark={isDark} />
               ) : (
                 <div className="flex items-center gap-3">
                   <OOHLogo isDark={isDark} size="md" />
@@ -129,15 +129,15 @@ export const Navbar: React.FC<NavbarProps> = ({
             </button>
 
             <button
-              onClick={() => onSelectPortal('vas')}
+              onClick={() => onSelectPortal('visionlab')}
               className={`px-3 py-1.5 rounded-xl flex items-center gap-1.5 transition-all ${
-                currentPortal === 'vas'
+                currentPortal === 'visionlab'
                   ? 'bg-gradient-to-r from-[#F59E0B] to-[#F97316] text-white shadow-md shadow-[#F59E0B]/25'
                   : 'text-slate-600 dark:text-slate-400 hover:text-[#F59E0B]'
               }`}
             >
               <Activity className="w-3.5 h-3.5" />
-              <span>VAS-OOH</span>
+              <span>OOH VisionLab</span>
             </button>
 
             <button

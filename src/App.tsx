@@ -7,7 +7,7 @@ import { consolidateSitesByUid } from './utils/consolidateSites';
 import { Navbar } from './components/Navbar';
 import { LandingHub } from './components/LandingHub';
 import { DataBossStudio } from './components/DataBossStudio';
-import { VasPortalView } from './components/VasPortalView';
+import { VisionLabPortal } from './components/visionlab/VisionLabPortal';
 import { FieldOpsMobileApp } from './components/FieldOpsMobileApp';
 import { MobileLauncherModal } from './components/MobileLauncherModal';
 import { LoginPage } from './components/LoginPage';
@@ -54,9 +54,9 @@ export function App() {
 
   const initialIsField = useMemo(() => detectInitialFieldMode(), []);
 
-  // Active Portal State ('landing' | 'advantage' | 'databoss' | 'vas' | 'field')
+  // Active Portal State ('landing' | 'advantage' | 'databoss' | 'visionlab' | 'field')
   const [activePortal, setActivePortal] = useState<
-    'landing' | 'advantage' | 'databoss' | 'vas' | 'field'
+    'landing' | 'advantage' | 'databoss' | 'visionlab' | 'field'
   >(() => (initialIsField ? 'field' : 'landing'));
 
   // On desktop portal start on Login Page; on Field Ops Mobile PWA restore saved session if available
@@ -69,7 +69,7 @@ export function App() {
   });
 
   const handleSelectPortal = (
-    portal: 'landing' | 'advantage' | 'databoss' | 'vas' | 'field'
+    portal: 'landing' | 'advantage' | 'databoss' | 'visionlab' | 'field'
   ) => {
     setActivePortal(portal);
     if (typeof window !== 'undefined') {
@@ -544,8 +544,8 @@ export function App() {
           storedCategoriesCount={storedCategories.length}
           onOpenAddSite={handleOpenAddSite}
         />
-      ) : activePortal === 'vas' ? (
-        <VasPortalView />
+      ) : activePortal === 'visionlab' ? (
+        <VisionLabPortal />
       ) : activePortal === 'databoss' ? (
         <DataBossStudio
           sites={sites}
@@ -700,11 +700,11 @@ export function App() {
       )}
 
       {/* Footer */}
-      <footer className="mt-auto border-t border-slate-200 dark:border-[#2C2E33] bg-white/80 dark:bg-[#191C24] py-6 transition-colors">
+      <footer className="no-print mt-auto border-t border-slate-200 dark:border-[#2C2E33] bg-white/80 dark:bg-[#191C24] py-6 transition-colors">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500 dark:text-slate-400">
           <div className="flex items-center gap-2">
             <span className="font-bold text-slate-800 dark:text-white">
-              BlitzDeck, SiteSync &amp; VAS-OOH
+              BlitzDeck, SiteSync &amp; OOH VisionLab
             </span>
             <span>• Outdoor Media Planning, Master Vault &amp; Visual Attention AI</span>
           </div>
@@ -728,12 +728,12 @@ export function App() {
             </button>
             <span>•</span>
             <button
-              onClick={() => handleSelectPortal('vas')}
+              onClick={() => handleSelectPortal('visionlab')}
               className={`hover:underline transition-colors ${
-                activePortal === 'vas' ? 'font-bold text-[#F59E0B]' : ''
+                activePortal === 'visionlab' ? 'font-bold text-[#F59E0B]' : ''
               }`}
             >
-              VAS-OOH
+              OOH VisionLab
             </button>
             <span>•</span>
             <button
